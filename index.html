@@ -1,0 +1,25 @@
+<!doctype html>
+<!--
+  index.html — the ONE real HTML page of the whole site.
+  React does not create new HTML pages. It fills the empty <div id="root">
+  below with everything you see, using JavaScript.
+-->
+<html lang="en">
+  <head>
+    <!-- Tells the browser which character set to use (so ₹ and emojis show up correctly) -->
+    <meta charset="UTF-8" />
+    <!-- Small icon shown in the browser tab -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Makes the page scale properly on mobile phones -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Text used by Google and when sharing the link -->
+    <meta name="description" content="Kaushiki Solar Care, Varanasi: professional solar panel cleaning, maintenance and repair. Get more power from your panels." />
+    <title>Kaushiki Solar Care | Solar Panel Cleaning & Maintenance in Varanasi</title>
+  </head>
+  <body>
+    <!-- React puts the whole website inside this empty div -->
+    <div id="root"></div>
+    <!-- Loads our JavaScript entry file. Vite handles the JSX inside it. -->
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
