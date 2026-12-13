@@ -25,7 +25,7 @@ import {
   COOKIE_NAME, MIN_PASSWORD_LENGTH, OTP_RESEND_SECONDS, cancelResetCode, createResetCode, createSession,
   deleteSession, parseCookies, requireAdmin, requireStaff, setPassword, useResetCode, verifyPassword,
 } from './auth.js'
-import { sendMail } from './mailer.js'
+import { checkMail, maskEmail, sendMail } from './mailer.js'
 
 const app = express()
 const PORT = process.env.PORT || 3001
@@ -149,9 +149,15 @@ app.post('/api/auth/forgot', async (req, res) => {
   if (tooManyCodeRequests(req.ip)) return res.status(429).json({ error: 'Too many requests. Try again in 15 minutes.' })
   const staff = db.prepare('SELECT id, email, name FROM staff WHERE email = ?')
     .get(clean(req.body.email, 254).toLowerCase())
-  if (staff) {
+  if (!staff) {
+    // Logged for the owner only; the visitor gets the same answer either way
+    console.log(`Reset code requested for ${maskEmail(clean(req.body.email, 254))} — no team account has this email, nothing sent`)
+  } else {
     try {
-      await emailResetCode(staff)
+      const sent = await emailResetCode(staff)
+      console.log(sent
+        ? `Reset code emailed to ${maskEmail(staff.email)}`
+        : `Reset code for ${maskEmail(staff.email)} not sent — one was sent less than ${OTP_RESEND_SECONDS} seconds ago`)
     } catch (err) {
       console.error('Could not send reset email:', err.message)
       return res.status(500).json({ error: 'Could not send the email right now. Please try again later.' })
@@ -190,6 +196,7 @@ app.post('/api/staff/:id/send-reset', requireStaff, requireAdmin, async (req, re
     if (!(await emailResetCode(staff))) {
       return res.status(429).json({ error: `A code was just sent. Wait ${OTP_RESEND_SECONDS} seconds before sending another.` })
     }
+    console.log(`Reset code emailed to ${maskEmail(staff.email)} (sent by an admin)`)
   } catch (err) {
     console.error('Could not send reset email:', err.message)
     return res.status(500).json({ error: 'Could not send the email right now. Please try again later.' })
@@ -327,4 +334,7 @@ if (isProd) {
   app.get(/^(?!\/api).*/, (_req, res) => res.sendFile('index.html', { root: dist }))
 }
 
-app.listen(PORT, () => console.log(`API server running on http://localhost:${PORT}`))
+app.listen(PORT, () => {
+  console.log(`API server running on http://localhost:${PORT}`)
+  checkMail()
+})
