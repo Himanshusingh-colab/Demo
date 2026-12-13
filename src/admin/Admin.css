@@ -346,6 +346,129 @@
   color: #94a3b8;
 }
 
+/* ---------- Passwords pop-up ---------- */
+.admin-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.admin-login-card .admin-link {
+  color: var(--color-primary-dark);
+  font-size: 0.9rem;
+}
+
+.pw-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  z-index: 50;
+}
+
+.admin-modal {
+  background: white;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.admin-modal h3 {
+  font-size: 0.95rem;
+  color: var(--color-dark);
+  margin: 1.4rem 0 0.6rem;
+}
+
+.pw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: stretch;
+}
+
+.pw-form .btn {
+  align-self: flex-end;
+}
+
+.pw-form input,
+.pw-team input {
+  flex: 1;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.pw-form input:focus,
+.pw-team input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+
+.pw-team {
+  list-style: none;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.pw-member {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+}
+
+.pw-hint {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin-bottom: 0.6rem;
+}
+
+.admin-login-card .pw-hint {
+  margin-bottom: 0;
+  text-align: left;
+}
+
+.pw-ok {
+  color: #166534;
+  font-size: 0.9rem;
+}
+
+.admin-modal .btn,
+.admin-modal .btn-outline {
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+}
+
+.admin-modal button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-modal .admin-link {
+  color: var(--color-primary-dark);
+}
+
 @media (max-width: 900px) {
   .admin-stats {
     grid-template-columns: repeat(2, 1fr);

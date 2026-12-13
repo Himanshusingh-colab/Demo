@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, formatDate, SERVICE_LABELS, STATUS_LABELS } from './api.js'
 import BookingDetail from './BookingDetail.jsx'
+import PasswordPanel from './PasswordPanel.jsx'
 
 const OPEN_STATUSES = ['new', 'assigned', 'in_progress', 'pending']
 
@@ -20,6 +21,7 @@ function Dashboard({ staff, onLogout, onSessionExpired }) {
   const [counts, setCounts] = useState({})
   const [selectedId, setSelectedId] = useState(null)
   const [error, setError] = useState('')
+  const [showPasswords, setShowPasswords] = useState(false)
   const isTech = staff.role === 'technician'
   // Technicians never have 'new' jobs (a job becomes 'assigned' when it reaches them)
   const filters = isTech ? FILTERS.filter((f) => f.value !== 'new') : FILTERS
@@ -51,6 +53,9 @@ function Dashboard({ staff, onLogout, onSessionExpired }) {
         <div className="admin-logo">☀️ Kaushiki <span>Solar Care</span> · {isTech ? 'My jobs' : 'Bookings'}</div>
         <div className="admin-user">
           {staff.name}
+          <button className="admin-link" onClick={() => setShowPasswords(true)}>
+            {isTech ? 'Change password' : 'Passwords'}
+          </button>
           <button className="admin-link" onClick={onLogout}>Log out</button>
         </div>
       </header>
@@ -139,6 +144,14 @@ function Dashboard({ staff, onLogout, onSessionExpired }) {
           />
         )}
       </div>
+
+      {showPasswords && (
+        <PasswordPanel
+          staff={staff}
+          onClose={() => setShowPasswords(false)}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
     </div>
   )
 }

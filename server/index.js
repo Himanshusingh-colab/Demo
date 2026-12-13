@@ -1,7 +1,11 @@
 // index.js — the BACKEND SERVER (Express).
 //
 //   Public (website):   POST /api/bookings              → customer books a service, gets a booking ID
-//   Team (login only):  POST /api/auth/login | logout, GET /api/auth/me
+//   Team (login only):  POST /api/auth/login (email + password) | logout, GET /api/auth/me
+//                       POST /api/auth/forgot            → email a 6-digit reset code (OTP)
+//                       POST /api/auth/reset             → code + new password → password changed
+//                       GET  /api/staff                  → list team members (admin only)
+//                       POST /api/staff/:id/send-reset   → email a reset code to a team member (admin only)
 //                       GET  /api/technicians            → list of technicians (admin only)
 //                       GET  /api/bookings               → list (filter by status, search)
 //                       GET  /api/bookings/:id           → one booking + its notes
@@ -18,8 +22,10 @@ import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { db } from './db.js'
 import {
-  COOKIE_NAME, createSession, deleteSession, parseCookies, requireAdmin, requireStaff, verifyPassword,
+  COOKIE_NAME, MIN_PASSWORD_LENGTH, OTP_RESEND_SECONDS, cancelResetCode, createResetCode, createSession,
+  deleteSession, parseCookies, requireAdmin, requireStaff, setPassword, useResetCode, verifyPassword,
 } from './auth.js'
+import { sendMail } from './mailer.js'
 
 const app = express()
 const PORT = process.env.PORT || 3001
@@ -72,19 +78,19 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' })
   }
 
-  const username = clean(req.body.username, 50).toLowerCase()
-  const staff = db.prepare('SELECT * FROM staff WHERE username = ?').get(username)
+  const email = clean(req.body.email, 254).toLowerCase()
+  const staff = db.prepare('SELECT * FROM staff WHERE email = ?').get(email)
   if (!staff || !verifyPassword(String(req.body.password ?? ''), staff.password_hash)) {
     const r = rec && Date.now() - rec.first < 15 * 60e3 ? rec : { count: 0, first: Date.now() }
     r.count++
     failed.set(ip, r)
-    return res.status(401).json({ error: 'Wrong username or password.' })
+    return res.status(401).json({ error: 'Wrong email or password.' })
   }
   failed.delete(ip)
 
   const { token, maxAge } = createSession(staff.id)
   res.cookie(COOKIE_NAME, token, { httpOnly: true, sameSite: 'strict', secure: isProd, maxAge })
-  res.json({ id: staff.id, username: staff.username, name: staff.name, role: staff.role })
+  res.json({ id: staff.id, email: staff.email, name: staff.name, role: staff.role })
 })
 
 app.post('/api/auth/logout', (req, res) => {
@@ -95,9 +101,100 @@ app.post('/api/auth/logout', (req, res) => {
 
 app.get('/api/auth/me', requireStaff, (req, res) => res.json(req.staff))
 
+// ---------- PASSWORDS (always reset with a code emailed to the team member) ----------
+const passwordProblem = (pw) =>
+  pw.length < MIN_PASSWORD_LENGTH ? `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`
+    : pw.length > 200 ? 'Password is too long.'
+      : ''
+
+// Email a 6-digit reset code. Returns false if one was sent less than a minute ago.
+async function emailResetCode(staff) {
+  const code = createResetCode(staff.id)
+  if (!code) return false
+  try {
+    await sendMail({
+      to: staff.email,
+      subject: `${code} is your password reset code`,
+      text: `Hi ${staff.name},\n\n`
+        + `Your code to reset your Kaushiki Solar Care team password is:\n\n    ${code}\n\n`
+        + 'It works once and expires in 10 minutes.\n'
+        + 'If you did not ask for this, ignore this email. Your password will stay the same.\n',
+    })
+  } catch (err) {
+    cancelResetCode(staff.id)
+    throw err
+  }
+  return true
+}
+
+// Max 5 code requests per IP address per 15 minutes
+const codeRequests = new Map()
+function tooManyCodeRequests(ip) {
+  const r = codeRequests.get(ip)
+  if (!r || Date.now() - r.first > 15 * 60e3) {
+    codeRequests.set(ip, { count: 1, first: Date.now() })
+    return false
+  }
+  return ++r.count > 5
+}
+
+// "Forgot password" / "Change my password": email me a code.
+// Always gives the same answer, so nobody can use it to find out which emails have accounts.
+app.post('/api/auth/forgot', async (req, res) => {
+  if (tooManyCodeRequests(req.ip)) return res.status(429).json({ error: 'Too many requests. Try again in 15 minutes.' })
+  const staff = db.prepare('SELECT id, email, name FROM staff WHERE email = ?')
+    .get(clean(req.body.email, 254).toLowerCase())
+  if (staff) {
+    try {
+      await emailResetCode(staff)
+    } catch (err) {
+      console.error('Could not send reset email:', err.message)
+      return res.status(500).json({ error: 'Could not send the email right now. Please try again later.' })
+    }
+  }
+  res.json({ ok: true, resendSeconds: OTP_RESEND_SECONDS })
+})
+
+// Enter the emailed code + a new password
+app.post('/api/auth/reset', (req, res) => {
+  const staff = db.prepare('SELECT id FROM staff WHERE email = ?').get(clean(req.body.email, 254).toLowerCase())
+  const next = String(req.body.newPassword ?? '')
+  const problem = passwordProblem(next)
+  if (problem) return res.status(400).json({ error: problem })
+  if (!staff || !useResetCode(staff.id, clean(req.body.code, 10))) {
+    return res.status(400).json({ error: 'That code is wrong or has expired. Ask for a new code.' })
+  }
+
+  // Logged out on every device — except this one, if they changed their own password while logged in
+  const token = req.cookies[COOKIE_NAME]
+  const session = token && db.prepare('SELECT staff_id FROM sessions WHERE token = ?').get(token)
+  setPassword(staff.id, next, session?.staff_id === staff.id ? token : '')
+  res.json({ ok: true })
+})
+
+// Admin: list every team member
+app.get('/api/staff', requireStaff, requireAdmin, (_req, res) => {
+  res.json(db.prepare('SELECT id, email, name, role FROM staff ORDER BY role, name').all())
+})
+
+// Admin: email a reset code to a team member (e.g. they forgot their password)
+app.post('/api/staff/:id/send-reset', requireStaff, requireAdmin, async (req, res) => {
+  const staff = db.prepare('SELECT id, email, name FROM staff WHERE id = ?').get(Number(req.params.id))
+  if (!staff) return res.status(404).json({ error: 'Team member not found.' })
+  try {
+    if (!(await emailResetCode(staff))) {
+      return res.status(429).json({ error: `A code was just sent. Wait ${OTP_RESEND_SECONDS} seconds before sending another.` })
+    }
+  } catch (err) {
+    console.error('Could not send reset email:', err.message)
+    return res.status(500).json({ error: 'Could not send the email right now. Please try again later.' })
+  }
+  res.json({ ok: true })
+})
+
 // ---------- TEAM: view & manage bookings ----------
 app.get('/api/technicians', requireStaff, requireAdmin, (_req, res) => {
-  res.json(db.prepare("SELECT id, username, name FROM staff WHERE role = 'technician' ORDER BY name").all())
+  res.json(db.prepare("SELECT id, email, name FROM staff WHERE role = 'technician' ORDER BY name").all())
 })
 
 // Technicians only ever see their own jobs

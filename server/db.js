@@ -44,10 +44,19 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS staff (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    username      TEXT UNIQUE NOT NULL,
+    email         TEXT UNIQUE NOT NULL,  -- used to log in (always lowercase)
     name          TEXT NOT NULL,
     password_hash TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'admin'  -- admin | technician
+  );
+
+  -- Emailed one-time codes for resetting a password (one active code per person)
+  CREATE TABLE IF NOT EXISTS password_resets (
+    staff_id   INTEGER PRIMARY KEY REFERENCES staff(id) ON DELETE CASCADE,
+    code_hash  TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    sent_at    TEXT NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS sessions (
@@ -60,6 +69,10 @@ db.exec(`
 // ---------- Upgrades for databases created before technicians existed ----------
 const hasColumn = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)
 
+// Team members used to log in with a username; now they log in with their email
+if (hasColumn('staff', 'username')) {
+  db.exec('ALTER TABLE staff RENAME COLUMN username TO email')
+}
 if (!hasColumn('staff', 'role')) {
   db.exec("ALTER TABLE staff ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'")
 }

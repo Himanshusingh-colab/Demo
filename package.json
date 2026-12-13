@@ -5,15 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "server": "node --watch server/index.js",
-    "create-staff": "node server/create-staff.js",
+    "server": "node --env-file-if-exists=.env --watch server/index.js",
+    "create-staff": "node --env-file-if-exists=.env server/create-staff.js",
+    "set-email": "node --env-file-if-exists=.env server/set-email.js",
     "build": "vite build",
-    "start": "NODE_ENV=production node server/index.js",
+    "start": "NODE_ENV=production node --env-file-if-exists=.env server/index.js",
     "lint": "oxlint",
     "preview": "vite preview"
   },
   "dependencies": {
     "express": "^5.3.0",
+    "nodemailer": "^10.6.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

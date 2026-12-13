@@ -25,3 +25,8 @@ dist-ssr
 
 # Booking database (contains customer data — never commit)
 server/data.db*
+
+# Secrets (email password etc.) — never commit
+.env
+.env.*
+!.env.example
