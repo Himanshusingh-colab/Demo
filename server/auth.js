@@ -31,6 +31,28 @@ export function setPassword(staffId, password, keepToken = '') {
   db.prepare('DELETE FROM sessions WHERE staff_id = ? AND token != ?').run(staffId, keepToken)
 }
 
+// ---------- Admin from environment settings ----------
+// If ADMIN_EMAIL and ADMIN_PASSWORD are set (e.g. on Render), make sure that admin exists.
+// Useful where the database can be wiped (a host's free plan with no disk), or to create the
+// first admin on a host without a terminal. An existing account is left as it is, so a
+// password changed in the panel keeps working until the database is wiped.
+export function ensureAdminFromEnv() {
+  const email = String(process.env.ADMIN_EMAIL ?? '').trim().toLowerCase()
+  const password = String(process.env.ADMIN_PASSWORD ?? '')
+  const name = String(process.env.ADMIN_NAME ?? '').trim() || 'Admin'
+  if (!email && !password) return
+  const masked = email.replace(/^(.{0,2})[^@]*/, '$1***')
+  if (!isEmail(email)) return console.log('❌ Admin setup: ADMIN_EMAIL is not a valid email address.')
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return console.log(`❌ Admin setup: ADMIN_PASSWORD must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+  }
+  if (db.prepare('SELECT 1 FROM staff WHERE email = ?').get(email)) {
+    return console.log(`Admin setup: ${masked} already exists, left unchanged.`)
+  }
+  db.prepare("INSERT INTO staff (email, name, password_hash, role) VALUES (?, ?, ?, 'admin')").run(email, name, hashPassword(password))
+  console.log(`✅ Admin setup: created admin ${masked} (${name}) from ADMIN_EMAIL / ADMIN_PASSWORD.`)
+}
+
 // ---------- Password reset codes (OTP) ----------
 // A 6-digit code is emailed to the team member. Only a hash of it is stored.
 // It works once, for 10 minutes, and is cancelled after 5 wrong tries.

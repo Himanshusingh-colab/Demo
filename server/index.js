@@ -22,7 +22,7 @@ import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { db } from './db.js'
 import {
-  COOKIE_NAME, MIN_PASSWORD_LENGTH, OTP_RESEND_SECONDS, cancelResetCode, createResetCode, createSession,
+  COOKIE_NAME, MIN_PASSWORD_LENGTH, OTP_RESEND_SECONDS, cancelResetCode, createResetCode, createSession, ensureAdminFromEnv,
   deleteSession, parseCookies, requireAdmin, requireStaff, setPassword, useResetCode, verifyPassword,
 } from './auth.js'
 import { checkMail, maskEmail, sendMail } from './mailer.js'
@@ -333,6 +333,8 @@ if (isProd) {
   app.use(express.static(dist))
   app.get(/^(?!\/api).*/, (_req, res) => res.sendFile('index.html', { root: dist }))
 }
+
+ensureAdminFromEnv()
 
 app.listen(PORT, () => {
   console.log(`API server running on http://localhost:${PORT}`)
