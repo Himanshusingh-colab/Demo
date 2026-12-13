@@ -454,10 +454,23 @@
   font-size: 0.9rem;
 }
 
-.admin-modal .btn,
-.admin-modal .btn-outline {
+.admin-modal .btn {
   border-radius: 8px;
   padding: 0.5rem 1rem;
+  white-space: nowrap;
+  flex: none;
+}
+
+/* The site's outline button is white-on-dark (for the homepage); make it dark-on-white here */
+.admin-modal .btn-outline {
+  border-color: var(--color-dark);
+  color: var(--color-dark);
+  background: white;
+}
+
+.admin-modal .btn-outline:hover:not(:disabled) {
+  background: var(--color-dark);
+  color: white;
 }
 
 .admin-modal button:disabled {
