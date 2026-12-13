@@ -31,6 +31,11 @@ const app = express()
 const PORT = process.env.PORT || 3001
 const isProd = process.env.NODE_ENV === 'production'
 
+// On Render (and most hosts) visitors reach us through one proxy in front of the app.
+// Trusting it makes req.ip the visitor's real address, so login and reset-code limits
+// apply per visitor instead of to everyone at once.
+app.set('trust proxy', 1)
+
 app.use(express.json({ limit: '20kb' }))
 app.use(parseCookies)
 
