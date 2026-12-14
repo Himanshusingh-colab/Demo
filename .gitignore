@@ -23,10 +23,15 @@ dist-ssr
 *.sln
 *.sw?
 
-# Booking database (contains customer data — never commit)
+# Old booking database from the previous version (contains customer data — never commit)
 server/data.db*
 
 # Secrets (email password etc.) — never commit
 .env
 .env.*
 !.env.example
+!.env.emulator
+
+# Firebase CLI cache and emulator logs
+.firebase/
+*-debug.log

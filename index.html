@@ -1,25 +1,18 @@
 <!doctype html>
-<!--
-  index.html — the ONE real HTML page of the whole site.
-  React does not create new HTML pages. It fills the empty <div id="root">
-  below with everything you see, using JavaScript.
--->
 <html lang="en">
   <head>
-    <!-- Tells the browser which character set to use (so ₹ and emojis show up correctly) -->
     <meta charset="UTF-8" />
-    <!-- Small icon shown in the browser tab -->
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <!-- Makes the page scale properly on mobile phones -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Text used by Google and when sharing the link -->
-    <meta name="description" content="Kaushiki Solar Care, Varanasi: professional solar panel cleaning, maintenance and repair. Get more power from your panels." />
-    <title>Kaushiki Solar Care | Solar Panel Cleaning & Maintenance in Varanasi</title>
+    <title>Kaushiki Solar · Rooftop solar in Varanasi &amp; Ghazipur</title>
+    <meta name="description" content="Rooftop solar installation for homes and businesses in Varanasi and Ghazipur, Uttar Pradesh. Free site survey, PM Surya Ghar subsidy paperwork, net metering and maintenance." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="/slides/solar-panels.jpg" fetchpriority="high" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <!-- React puts the whole website inside this empty div -->
     <div id="root"></div>
-    <!-- Loads our JavaScript entry file. Vite handles the JSX inside it. -->
-    <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="/src/site/main.jsx"></script>
   </body>
 </html>

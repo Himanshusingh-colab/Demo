@@ -1,14 +1,19 @@
 import react from '@vitejs/plugin-react'
+import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
+// Two pages:
+//   /      → index.html      the customer website (React)
+//   /crm/  → crm/index.html  the team CRM (login required)
 export default defineConfig({
   plugins: [react()],
-  server: {
-    // During development, any request to /api/... is forwarded to the
-    // backend server (npm run server) running on port 3001.
-    proxy: {
-      '/api': 'http://localhost:3001',
+  build: {
+    chunkSizeWarningLimit: 700, // the Firebase SDK alone is ~580 kB (175 kB gzipped)
+    rollupOptions: {
+      input: {
+        main: resolve(import.meta.dirname, 'index.html'),
+        crm: resolve(import.meta.dirname, 'crm/index.html'),
+      },
     },
   },
 })

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaushiki Solar CRM</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ececf4);--mut:light-dark(#5b5f6e,#a3a6b9);--line:light-dark(#e2e4eb,#272a3c);--soft:light-dark(#f3f4f8,#161829);--acc:light-dark(#1d2bd8,#8a92ff);--band:light-dark(#1d2bd8,#181d5c);--onacc:light-dark(#fff,#0d0e18);--ok:light-dark(#0b7a53,#4fd1a0);--warn:light-dark(#a85400,#f2b05e);--bad:light-dark(#c0262d,#ff7b80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:500;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
+button,.btn{cursor:pointer;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px 14px;font-weight:500;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font-size:15px}
+button.p,.btn.p{background:var(--acc);border-color:var(--acc);color:var(--onacc)}button.d{color:var(--bad)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mut{color:var(--mut)}.small{font-size:13px}pre,.scroll{overflow-x:auto}.scroll a{flex:none}
+table{border-collapse:collapse;width:100%}th{font-size:13px;color:var(--mut);font-weight:500;text-align:left}th,td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<style>
+.top{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;gap:10px;align-items:center;padding:10px 16px;max-width:1400px;margin:auto;flex-wrap:wrap}
+.brand{display:flex;gap:10px;align-items:center;margin-right:auto}.brand h1{font-size:24px}#sync{font-size:13px;display:block}#sync.err{color:var(--bad)}
+#q{flex:1 1 220px;max-width:340px}
+nav{display:flex;gap:2px;padding:0 10px;max-width:1400px;margin:auto}
+nav a{flex:none;padding:10px 12px;color:var(--mut);text-decoration:none;border-bottom:3px solid transparent;font-weight:500;font-size:15px}
+nav a.on{color:var(--ink);border-color:var(--acc)}
+</style>
+<div id="app" hidden>
+<header class="top">
+ <div class="bar">
+  <div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="8" fill="var(--acc)"/><g stroke="var(--acc)" stroke-width="3" stroke-linecap="round"><path d="M20 3v5M20 32v5M3 20h5M32 20h5M8 8l3.5 3.5M28.5 28.5L32 32M8 32l3.5-3.5M28.5 11.5L32 8"/></g></svg><div><h1 id="coName">Kaushiki Solar</h1><span id="sync" class="mut">Connecting…</span></div></div>
+  <input id="q" type="search" placeholder="Search name, phone, city…" aria-label="Search leads">
+  <button class="p" id="newBtn">+ New enquiry</button>
+  <button id="outBtn">Sign out</button>
+ </div>
+ <nav class="scroll" id="nav" aria-label="Sections">
+  <a href="#dashboard">Dashboard</a><a href="#pipeline">Pipeline</a><a href="#leads">Leads</a><a href="#followups">Follow-ups</a><a href="#projects">Projects</a><a href="#aftersales">After-sales</a><a href="#setup">Setup</a>
+ </nav>
+</header>
+
+<style>
+main{max-width:1400px;margin:auto;padding:0 16px 90px}
+.band{margin-inline:calc(50% - 50vw);padding:28px calc(50vw - 50% + 0px) 30px;background:var(--band);color:#fff}
+.band .in{max-width:1400px;margin:auto;padding-inline:16px}
+.band h2{font-size:clamp(30px,5vw,48px)}.band p{margin:8px 0 0;opacity:.85}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:22px;margin-top:24px}
+.big b{display:block;font:600 clamp(26px,3.6vw,36px)/1.1 Inter,sans-serif}.big span{font-size:14px;opacity:.85}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:22px 0}
+.kpis div{background:var(--bg);padding:14px 16px}.kpis b{display:block;font-size:22px;font-weight:600}.kpis span{font-size:13px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 40px}
+section.blk{margin-top:28px}section.blk h3{font-size:24px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;font-size:15px}
+.track{height:14px;background:var(--soft);border-radius:7px;overflow:hidden;display:flex}.fill{height:100%;background:var(--acc)}.fill.b{background:var(--ok)}
+.vh{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:26px 0 14px}.vh h2{font-size:clamp(28px,4vw,40px)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;background:var(--soft);white-space:nowrap;font-weight:500}
+.chip.bad{color:var(--bad)}.chip.ok{color:var(--ok)}.chip.warn{color:var(--warn)}.chip.acc{color:var(--acc)}
+.item{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.item .who{flex:1 1 220px}.item b{display:block}
+.empty{padding:60px 0;text-align:center}.empty h2{font-size:36px;margin-bottom:8px}.empty .tools{justify-content:center}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin-bottom:12px}
+</style>
+<main id="view"><p class="mut" style="padding:40px 0">Loading your enquiries…</p></main>
+</div>
+
+<style>
+.board{display:flex;gap:12px;overflow-x:auto;padding-bottom:14px;align-items:flex-start;scroll-snap-type:x proximity}
+.col{flex:0 0 262px;background:var(--soft);border-radius:12px;padding:10px;min-height:240px;scroll-snap-align:start}
+.col.over{outline:2px dashed var(--acc)}.col h4{margin:2px 4px 4px;font-size:15px;display:flex;justify-content:space-between}.col .sum{font-size:13px;color:var(--mut);margin:0 4px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:grab}
+.card b{display:block}.card .m{font-size:13px;color:var(--mut)}.card .f{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-top:8px;flex-wrap:wrap}
+.card button{min-height:32px;padding:2px 10px;font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px}.Hot{background:var(--bad)}.Warm{background:var(--warn)}.Cold{background:var(--mut)}
+</style>
+
+<style>
+#shade{position:fixed;inset:0;background:rgba(10,12,30,.45);z-index:20}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(820px,100vw);background:var(--bg);z-index:21;overflow-y:auto;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
+.ph{position:sticky;top:0;background:var(--bg);z-index:2;padding:14px 18px 0;border-bottom:1px solid var(--line)}
+.ph .t{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.ph h2{font-size:30px}
+.ph .acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.ph .acts select{width:auto}
+.tabs{display:flex;gap:2px}.tabs button{flex:none;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mut);padding:8px 10px}.tabs button.on{color:var(--ink);border-color:var(--acc)}
+.pb{padding:18px}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+.fl span{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}.wide{grid-column:1/-1}
+.calc{background:var(--soft);border-radius:12px;padding:16px;margin:18px 0}.calc .r{display:flex;justify-content:space-between;gap:10px;padding:4px 0}.calc .r.t{font-weight:700;font-size:18px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+.note{background:var(--soft);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:15px}
+.log{border-left:3px solid var(--line);padding:2px 0 10px 14px;margin-left:4px}.log .k{font-size:13px;color:var(--mut)}
+#modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(10,12,30,.45);padding:16px}
+#modal .box{background:var(--bg);border-radius:14px;padding:22px;width:min(560px,100%);max-height:92vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:40;display:none;gap:12px;align-items:center}
+#toast button{background:none;color:var(--bg);border-color:var(--bg);min-height:34px}
+</style>
+<style>
+#gate{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--soft)}
+#gForm{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:28px;width:min(420px,100%);display:grid;gap:14px;box-shadow:0 10px 30px rgba(10,12,30,.08)}
+#gForm .brand{margin:0}#gForm h1{font-size:28px}#gForm .fl span{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+#gIn,#gOut{display:grid;gap:12px}#gForm button{justify-content:center}#gForgot{border:0;background:none;color:var(--acc);min-height:32px}
+#gMsg{margin:0;min-height:1.2em}#gMsg.bad{color:var(--bad)}#gUid{user-select:all;font-family:ui-monospace,monospace;font-size:13px;background:var(--soft);padding:6px 8px;border-radius:6px;word-break:break-all}
+</style>
+<div id="gate" hidden>
+ <form id="gForm" novalidate>
+  <div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="8" fill="var(--acc)"/><g stroke="var(--acc)" stroke-width="3" stroke-linecap="round"><path d="M20 3v5M20 32v5M3 20h5M32 20h5M8 8l3.5 3.5M28.5 28.5L32 32M8 32l3.5-3.5M28.5 11.5L32 8"/></g></svg><div><h1>Kaushiki Solar CRM</h1><span class="mut small">Staff sign-in</span></div></div>
+  <div id="gIn" hidden>
+   <label class="fl"><span>Email</span><input id="gEmail" type="email" autocomplete="username" required></label>
+   <label class="fl"><span>Password</span><input id="gPass" type="password" autocomplete="current-password" required></label>
+   <button class="p" id="gGo" type="submit">Sign in</button>
+   <button type="button" id="gForgot">Forgot password?</button>
+  </div>
+  <div id="gOut" hidden>
+   <p style="margin:0">You are signed in as <b id="gWho"></b>, but this account is not on the CRM team list yet.</p>
+   <p class="small mut" style="margin:0">Ask the admin to add a document in the Firestore <b>staff</b> collection with this ID:</p>
+   <div id="gUid"></div>
+   <button type="button" id="gOutBtn">Sign out</button>
+  </div>
+  <p id="gMsg" class="small mut" role="status"></p>
+ </form>
+</div>
+<div id="shade" hidden></div>
+<aside id="panel" hidden aria-label="Lead details"></aside>
+<div id="modal" hidden></div>
+<div id="toast" role="status"></div>
+<input type="file" id="csvIn" accept=".csv,text/csv" hidden>
+
+<script type="module" src="/src/crm/main.js"></script>
+</body></html>

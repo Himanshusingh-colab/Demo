@@ -1,0 +1,73 @@
+rules_version = '2';
+
+// Who can do what in the database.
+//
+//   Website visitors (not logged in): may only CREATE a new enquiry in "leads",
+//     and only with the exact fields the enquiry form sends. They can never read anything.
+//   Team members: logged in AND listed in the "staff" collection (document id = their
+//     Firebase Authentication user UID). They can read and change all CRM data.
+//
+// Add a team member: Firebase console → Authentication → Add user, copy the user UID,
+// then Firestore → staff → Add document with that UID as the document ID.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isStaff() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/staff/$(request.auth.uid));
+    }
+
+    function optString(d, key, max) {
+      return !(key in d) || (d[key] is string && d[key].size() <= max);
+    }
+
+    // What the public enquiry form is allowed to send
+    function validEnquiry(d) {
+      return d.keys().hasOnly(['name', 'phone', 'email', 'district', 'city', 'address', 'type', 'bill',
+                               'notes', 'source', 'stage', 'priority', 'createdAt', 'followUp',
+                               'payments', 'activity'])
+        && d.keys().hasAll(['name', 'phone', 'district', 'city', 'source', 'stage', 'createdAt',
+                            'payments', 'activity'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.phone is string && d.phone.matches('^[6-9][0-9]{9}$')
+        && optString(d, 'email', 120)
+        && d.district in ['Varanasi', 'Ghazipur']
+        && d.city is string && d.city.size() > 0 && d.city.size() <= 160
+        && optString(d, 'address', 300)
+        && (!('type' in d) || d.type in ['Residential', 'Housing society', 'Commercial', 'Industrial', 'Institution'])
+        && (!('bill' in d) || (d.bill is number && d.bill >= 0 && d.bill <= 10000000))
+        && optString(d, 'notes', 1000)
+        && d.source == 'Website'
+        && d.stage == 'enquiry'
+        && (!('priority' in d) || d.priority == 'Warm')
+        && d.createdAt is int && math.abs(d.createdAt - request.time.toMillis()) < 600000
+        && (!('followUp' in d) || (d.followUp is string && d.followUp.size() == 10))
+        && d.payments is list && d.payments.size() == 0
+        && d.activity is list && d.activity.size() == 1
+        && d.activity[0].keys().hasOnly(['t', 'k', 'x'])
+        && d.activity[0].k == 'Created' && d.activity[0].x is string && d.activity[0].x.size() <= 200;
+    }
+
+    match /leads/{leadId} {
+      allow create: if isStaff() || validEnquiry(request.resource.data);
+      allow read, update, delete: if isStaff();
+    }
+
+    // CRM settings (company name, team, prices, subsidy rates)
+    match /config/{docId} {
+      allow read, write: if isStaff();
+    }
+
+    // Team list. Managed in the Firebase console, never from the website.
+    match /staff/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isStaff());
+      allow write: if false;
+    }
+
+    // Everything else is closed
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
