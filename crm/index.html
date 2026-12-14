@@ -85,7 +85,7 @@ section.blk{margin-top:28px}section.blk h3{font-size:18px;margin-bottom:4px}
 
 <style>
 #shade{position:fixed;inset:0;background:rgba(10,12,30,.45);z-index:20}
-#panel{position:fixed;top:0;right:0;bottom:0;width:min(820px,100vw);background:var(--bg);z-index:21;overflow-y:auto;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(1180px,100vw);background:var(--bg);z-index:21;overflow-y:auto;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
 .ph{position:sticky;top:0;background:var(--bg);z-index:2;padding:14px 18px 0;border-bottom:1px solid var(--line)}
 .ph .t{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.ph h2{font-size:24px}
 .ph .acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.ph .acts select{width:auto}
@@ -126,6 +126,45 @@ section.blk{margin-top:28px}section.blk h3{font-size:18px;margin-bottom:4px}
   <p id="gMsg" class="small mut" role="status"></p>
  </form>
 </div>
+<style>
+/* follow-ups */
+.segs{display:flex;gap:6px;margin:0 0 14px;padding-bottom:4px}
+.seg{min-height:38px;border-radius:99px;padding:6px 14px;font-size:14px;flex:none}
+.seg .cnt{display:inline-block;min-width:22px;padding:0 7px;margin-left:4px;border-radius:99px;background:var(--soft);font-size:12px;font-weight:600;text-align:center}
+.seg.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}.seg.on .cnt{background:rgba(255,255,255,.22)}
+.seg.hot:not(.on) .cnt{background:#fde4e4;color:var(--bad)}
+table.fu td{vertical-align:middle}.fu .ck{width:44px}.fu .ns{max-width:320px}
+.rowacts{display:flex;gap:6px;justify-content:flex-end}.rowacts .btn,.rowacts button{min-height:34px;padding:4px 10px;font-size:13px}
+.tick{width:24px;height:24px;min-height:24px;padding:0;border-radius:50%;border:2px solid #b8bdcc;background:var(--bg);flex:none;justify-content:center;font-size:13px;font-weight:700;color:transparent}
+.tick::after{content:'✓'}.tick:hover,.tick:focus-visible{border-color:var(--ok);background:#e6f5ee;color:var(--ok)}
+.due{display:flex;flex-direction:column;line-height:1.25;white-space:nowrap}.due b{font-size:14px;font-weight:600}.due small{font-size:12px;color:var(--mut)}.due.bad b{color:var(--bad)}.due.warn b{color:var(--warn)}
+.tchip{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:6px;background:#eef0fd;color:var(--acc);margin-right:6px;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.empty.sm{padding:48px 0}
+.mini .mrow{display:flex;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}.mini .mrow:hover{background:var(--soft)}.mini .who{flex:1;min-width:0}.mini .who b{display:block}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.quick button{min-height:34px;font-size:13px;padding:4px 10px}
+button.sm,.btn.sm{min-height:36px;padding:4px 12px;font-size:14px}
+/* lead record */
+.stepper{display:flex;gap:3px;margin:12px 0 2px;padding-bottom:2px}
+.stepper .st{flex:1 0 auto;min-height:34px;border:0;border-radius:0;background:var(--soft);color:var(--mut);font-size:12.5px;padding:6px 14px 6px 18px;justify-content:center;white-space:nowrap;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%,9px 50%)}
+.stepper .st:first-child{padding-left:12px;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%);border-radius:6px 0 0 6px}
+.stepper .st:hover{background:#e4e7f6;color:var(--ink)}.stepper .st.past{background:#dfe3fb;color:var(--acc)}.stepper .st.cur{background:var(--acc);color:#fff;font-weight:600}
+.stepper .st.lostb{flex:0 0 auto;margin-left:10px;clip-path:none;border-radius:6px;background:var(--bg);border:1px solid var(--line);color:var(--bad);padding:6px 14px}.stepper .st.lostb.cur{background:var(--bad);border-color:var(--bad);color:#fff}
+.pgrid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);min-height:calc(100vh - 190px)}
+.pside{padding:16px 18px;border-right:1px solid var(--line);background:#f7f8fb}
+.pmain{min-width:0}.pmain .tabs{border-bottom:1px solid var(--line);padding:0 10px}
+.pcard{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}.pcard h4{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:600}
+.pside .fg{grid-template-columns:1fr;gap:10px}.nfu{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:14px}.kv span{color:var(--mut)}
+.composer{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:6px}.composer textarea{border:0;padding:4px;min-height:56px;resize:vertical}.composer textarea:focus{outline:none}.composer:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px #e3e6fb}
+.composer .row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px;margin-top:6px}.composer .row2 select{width:auto}
+.tl-day{font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:20px 0 8px}
+.tl{position:relative;padding:0 0 14px 28px}.tl::before{content:'';position:absolute;left:7px;top:20px;bottom:0;width:2px;background:var(--line)}
+.tl .ic{position:absolute;left:0;top:3px;width:16px;height:16px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px #e3e6fb}
+.tl.k-Stage .ic{background:#9aa1b5;box-shadow:0 0 0 3px #eceef3}.tl.k-Payment .ic{background:var(--ok);box-shadow:0 0 0 3px #d7f0e4}.tl.k-Created .ic{background:#f2a516;box-shadow:0 0 0 3px #fdeccc}.tl.k-Service .ic{background:var(--warn);box-shadow:0 0 0 3px #fbe6cf}
+.tl .k{font-size:13px;color:var(--mut)}.tl .k b{color:var(--ink);font-weight:600;margin-right:8px;font-size:14px}.tl .x{margin-top:2px;white-space:pre-wrap}.tl.k-Stage .x{color:var(--mut);font-size:14px}
+@media(max-width:860px){.pgrid{grid-template-columns:1fr}.pside{border-right:0;border-bottom:1px solid var(--line)}.rowacts{justify-content:flex-start}}
+</style>
 <div id="shade" hidden></div>
 <aside id="panel" hidden aria-label="Lead details"></aside>
 <div id="modal" hidden></div>

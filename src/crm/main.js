@@ -95,7 +95,7 @@ function startData(){if(unsubs.length)return;db=fsdb;mode='loading';firstSnap=tr
  unsubs.push(db.doc('config/main').onSnapshot(s=>{if(s.exists)cfg={...DEF,...JSON.parse(JSON.stringify(s.data()))};render(true)},()=>{}));
 }
 function stopData(){unsubs.forEach(u=>u());unsubs=[];Object.values(timers).forEach(clearTimeout);leads.clear();dirty.clear();
- killCharts();dashData=null;isAdm=true;cfg={...DEF};mode='loading';db=null;closePanel();$('#modal').hidden=true;
+ killCharts();dashData=null;isAdm=true;fuTab='';cfg={...DEF};mode='loading';db=null;closePanel();$('#modal').hidden=true;
  $('#view').innerHTML='';$('#panel').innerHTML='';$('#modal').innerHTML='';$('#q').value='';filt.q=''}
 
 /* ---------- charts ---------- */
@@ -128,8 +128,18 @@ function render(remote){
  if(openId){if(!leads.has(openId))closePanel();else if(!(remote&&$('#panel').contains(document.activeElement)))renderPanel()}}
 
 function emptyState(){return `<section class="empty"><h2>No enquiries yet</h2><p class="mut">Enquiries sent from the website form appear here on their own. You can also add one by hand, or import a CSV of leads you already have.</p><div class="tools"><button class="p" data-a="new">+ New enquiry</button><button data-a="import">Import CSV</button></div></section>`}
+const FU_TYPES=['Call','WhatsApp','Site visit','Meeting','Email','Payment reminder'];
+const OUTCOMES=['Spoke: interested','Spoke: needs time','No answer','Phone off / busy','Not interested','Site visit done','Quotation discussed','Payment promised'];
+const NO_CONTACT=['No answer','Phone off / busy'];
+let fuTab='',fuOwner='',fuDist='';
+function daysTo(d){const p=String(d).split('-').map(Number);const n=new Date();n.setHours(0,0,0,0);return Math.round((new Date(p[0],p[1]-1,p[2])-n)/864e5)}
+function dueTxt(l){if(!l.followUp)return '<span class="due"><b class="mut">Not set</b></span>';const n=daysTo(l.followUp);
+ const rel=n<0?`${-n} day${n===-1?'':'s'} overdue`:n===0?'Today':n===1?'Tomorrow':`In ${n} days`;
+ return `<span class="due ${n<0?'bad':n===0?'warn':''}"><b>${rel}</b><small>${fdate(l.followUp)}</small></span>`}
+function lastNote(l){const a=[...(l.activity||[])].sort((x,y)=>(y.t||0)-(x.t||0)).find(x=>x.k!=='Stage');return a?`<span class="mut">Last: ${esc(String(a.x).slice(0,80))}</span>`:''}
+function nextStep(l){return `<span class="tchip">${esc(l.fuType||'Call')}</span>${l.fuNote?esc(l.fuNote):lastNote(l)}`}
 function dueList(arr){if(!arr.length)return `<p class="mut">Nothing due. Nice work.</p>`;
- return arr.map(l=>{const od=l.followUp<td();const last=(l.activity||[]).find(a=>a.k!=='Stage');return `<div class="item"><div class="who"><b>${esc(l.name)}</b><span class="small mut">${esc(SL[l.stage])} · ${esc(l.city||'')} · ${esc(l.phone||'')}</span>${last?`<div class="small mut">Last: ${esc(last.x).slice(0,90)}</div>`:''}</div><span class="chip ${od?'bad':'acc'}">${od?'Overdue · ':''}${fdate(l.followUp)}</span><div class="tools">${waLink(l,'WhatsApp')}<button data-a="snooze" data-id="${esc(l.id)}" data-d="1">+1 day</button><button data-a="snooze" data-id="${esc(l.id)}" data-d="3">+3 days</button><button class="p" data-a="log" data-id="${esc(l.id)}">Log</button></div></div>`}).join('')}
+ return `<div class="mini">${arr.map(l=>`<div class="mrow" data-a="open" data-id="${esc(l.id)}" data-tab="activity"><button class="tick" data-a="fuDone" data-id="${esc(l.id)}" title="Mark done" aria-label="Mark follow-up with ${esc(l.name)} done"></button><div class="who"><b>${esc(l.name)}</b><span class="small">${nextStep(l)}</span></div>${dueTxt(l)}</div>`).join('')}</div>`}
 function waLink(l,t,text){const d=digits(l.phone);if(d.length!==10)return'';return `<a class="btn" href="https://wa.me/91${d}${text?'?text='+encodeURIComponent(text):''}" target="_blank" rel="noopener">${t}</a>`}
 
 function vDash(){const all=[...leads.values()];if(!all.length)return emptyState();
@@ -144,7 +154,7 @@ function vDash(){const all=[...leads.values()];if(!all.length)return emptyState(
  const mrows=months.map(([y,m])=>{const a=all.filter(l=>{const d=new Date(l.createdAt||0);return d.getFullYear()===y&&d.getMonth()===m});const c=a.filter(isCust).length;return[new Date(y,m,1).toLocaleDateString('en-IN',{month:'short',year:'2-digit'}),a.length,`${a.length} · ${c} won`,c]});
  const dists=DISTRICTS.map(d=>{const a=all.filter(l=>l.district===d||(!l.district&&String(l.city||'').includes(d)));return[d,a.length,a.filter(isCust).length]});
  dashData={stage:STAGES.map(([k,n])=>[n,all.filter(l=>l.stage===k).length]),month:mrows.map(r=>[r[0],r[1],r[3]]),src:srcs.map(r=>[r[0],r[1],r[3]]),dist:dists,team:team.map(r=>[r[0],r[1]])};
- return `<div class="band"><div class="in"><h2>${cust.length} customers from ${all.length} enquiries</h2><p>${conv}% of all enquiries converted · ${win}% win rate on closed deals · ${open.length} still open</p>
+ return `<div class="band"><div class="in"><h2>${cust.length} customer${cust.length===1?'':'s'} from ${all.length} enquir${all.length===1?'y':'ies'}</h2><p>${conv}% of all enquiries converted · ${win}% win rate on closed deals · ${open.length} still open</p>
  <div class="big"><div><b>${lakh(booked)}</b><span>Booked value</span></div><div><b>${kw.toFixed(1)} kW</b><span>Capacity sold</span></div><div><b>${lakh(sum(open,val))}</b><span>Open pipeline (${open.length})</span></div><div><b>${due.length}</b><span>Follow-ups due now</span></div></div></div></div>
  <div class="kpis"><div><b>${lakh(paid)}</b><span>Collected</span></div><div><b>${lakh(booked-paid)}</b><span>Balance to collect</span></div><div><b>${lakh(subP)}</b><span>Subsidy not yet credited</span></div><div><b>${all.filter(l=>l.stage==='installing').length}</b><span>Installations running</span></div><div><b>${all.filter(l=>['netmeter','subsidy'].includes(l.stage)).length}</b><span>Waiting on DISCOM / subsidy</span></div><div><b>${lost.length}</b><span>Lost</span></div></div>
  <div class="grid2"><section class="blk cardx"><h3>Pipeline by stage</h3><p class="sub">Leads in each stage today</p><div class="chartbox tall"><canvas id="chStage" role="img" aria-label="Leads in each stage"></canvas></div></section>
@@ -171,11 +181,36 @@ function filtered(){return [...leads.values()].filter(l=>(!filt.q||match(l))&&(!
 function renderTable(){const t=$('#tbl');if(!t)return;const a=filtered();
  t.innerHTML=`<p class="small mut">${a.length} of ${leads.size} leads · ${lakh(sum(a,val))}</p><table class="stack"><thead><tr><th>Name</th><th>Phone</th><th>City</th><th>District</th><th>Source</th><th>Bill / month</th><th>Stage</th><th>Owner</th><th>Follow-up</th><th>Value</th></tr></thead><tbody>${a.map(l=>`<tr data-a="open" data-id="${esc(l.id)}"><td><span class="dot ${esc(l.priority||'Warm')}"></span><b>${esc(l.name)}</b></td><td>${esc(l.phone)}</td><td>${esc(l.city)}</td><td>${esc(l.district)}</td><td>${esc(l.source)}</td><td>${l.bill?inr(l.bill):''}</td><td><span class="chip ${l.stage==='lost'?'bad':isCust(l)?'ok':'acc'}">${esc(SL[l.stage]||l.stage)}</span></td><td>${esc(l.owner)}</td><td>${l.followUp&&!['done','lost'].includes(l.stage)?`<span class="${l.followUp<td()?'chip bad':''}">${fdate(l.followUp)}</span>`:''}</td><td>${lakh(val(l))}</td></tr>`).join('')}</tbody></table>`}
 
-function vFollow(){const a=[...leads.values()].filter(l=>l.followUp&&!['done','lost'].includes(l.stage)).sort((x,y)=>x.followUp<y.followUp?-1:1);const t=td(),w=td(7);
- const g=[['Overdue',a.filter(l=>l.followUp<t)],['Today',a.filter(l=>l.followUp===t)],['Next 7 days',a.filter(l=>l.followUp>t&&l.followUp<=w)],['Later',a.filter(l=>l.followUp>w)]];
- const none=[...leads.values()].filter(l=>!l.followUp&&!['done','lost'].includes(l.stage));
- return `<div class="vh"><h2>Follow-ups</h2><p class="mut" style="margin:0">${g[0][1].length} overdue · ${g[1][1].length} today</p></div>${g.map(([n,x])=>`<section class="blk"><h3>${n} <span class="mut small">${x.length}</span></h3>${dueList(x)}</section>`).join('')}${none.length?`<section class="blk"><h3>Open leads with no follow-up set</h3>${none.map(l=>`<div class="item"><div class="who"><b>${esc(l.name)}</b><span class="small mut">${esc(SL[l.stage])} · ${esc(l.phone||'')}</span></div><button data-a="snooze" data-id="${esc(l.id)}" data-d="0">Set for today</button><button data-a="open" data-id="${esc(l.id)}">Open</button></div>`).join('')}</section>`:''}`}
-
+const FU_TABS=[['overdue','Overdue'],['today','Today'],['tomorrow','Tomorrow'],['week','Next 7 days'],['later','Later'],['none','Not scheduled']];
+function fuGroups(){const t=td(),tm=td(1),w=td(7);const a=[...leads.values()].filter(l=>!['done','lost'].includes(l.stage)&&(!fuOwner||l.owner===fuOwner)&&(!fuDist||l.district===fuDist));const h=a.filter(l=>l.followUp);
+ return{overdue:h.filter(l=>l.followUp<t),today:h.filter(l=>l.followUp===t),tomorrow:h.filter(l=>l.followUp===tm),week:h.filter(l=>l.followUp>tm&&l.followUp<=w),later:h.filter(l=>l.followUp>w),none:a.filter(l=>!l.followUp)}}
+function vFollow(){const g=fuGroups();if(!fuTab)fuTab=g.overdue.length?'overdue':'today';
+ const rows=g[fuTab].slice().sort((a,b)=>(a.followUp||'')<(b.followUp||'')?-1:(a.followUp||'')>(b.followUp||'')?1:(b.createdAt||0)-(a.createdAt||0));
+ const msg={overdue:'Nothing overdue. Nice work.',today:'Nothing due today.',tomorrow:'Nothing planned for tomorrow.',week:'Nothing planned for the next 7 days.',later:'Nothing planned further ahead.',none:'Every open lead has a follow-up date.'}[fuTab];
+ return `<div class="vh"><div><h2>Follow-ups</h2><p class="mut small" style="margin:4px 0 0">${g.overdue.length} overdue · ${g.today.length} due today · ${g.none.length} open lead${g.none.length===1?'':'s'} not scheduled</p></div>
+ <div class="tools"><select id="fuOwner" aria-label="Owner" style="width:auto">${opts(lst(cfg.team),fuOwner,'Everyone')}</select><select id="fuDist" aria-label="District" style="width:auto">${opts(DISTRICTS,fuDist,'Both districts')}</select></div></div>
+ <div class="segs scroll" role="tablist">${FU_TABS.map(([k,n])=>`<button role="tab" aria-selected="${fuTab===k}" class="seg ${fuTab===k?'on':''} ${k==='overdue'&&g.overdue.length?'hot':''}" data-a="fuTab" data-k="${k}">${n}<span class="cnt">${g[k].length}</span></button>`).join('')}</div>
+ ${rows.length?`<table class="stack fu"><thead><tr><th class="ck"><span class="sr">Done</span></th><th>Due</th><th>Lead</th><th>Next step</th><th>Phone</th><th>Area</th><th>Owner</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows.map(l=>{const d=digits(l.phone);return `<tr data-a="open" data-id="${esc(l.id)}" data-tab="activity">
+<td class="ck"><button class="tick" data-a="fuDone" data-id="${esc(l.id)}" title="Mark done and log what happened" aria-label="Mark follow-up with ${esc(l.name)} done"></button></td>
+<td>${dueTxt(l)}</td><td><b>${esc(l.name)}</b><div class="small mut">${esc(SL[l.stage]||l.stage)}${l.bill?' · '+inr(l.bill)+'/month bill':''}</div></td>
+<td class="ns">${nextStep(l)}</td><td>${d.length===10?`<a href="tel:+91${d}">${esc(l.phone)}</a>`:esc(l.phone||'')}</td><td>${esc(l.city||l.district||'')}</td><td>${esc(l.owner||'—')}</td>
+<td><div class="rowacts">${waLink(l,'WhatsApp')}<button data-a="fuPlan" data-id="${esc(l.id)}">${l.followUp?'Reschedule':'Schedule'}</button></div></td></tr>`}).join('')}</tbody></table>`:`<div class="empty sm"><p class="mut">${msg}</p></div>`}`}
+function fuDialog(l,done){const m=$('#modal');m.hidden=false;
+ m.innerHTML=`<form class="box" id="fuF" data-id="${esc(l.id)}" data-done="${done?1:''}"><h2 style="font-size:20px;margin-bottom:4px">${done?'Follow-up done':l.followUp?'Reschedule follow-up':'Schedule follow-up'}</h2><p class="mut small" style="margin:0 0 14px">${esc(l.name)}${l.phone?' · '+esc(l.phone):''} · ${esc(SL[l.stage]||l.stage)}</p>
+ ${done?`<div class="fg"><label class="fl"><span>What did you do?</span><select name="k">${FU_TYPES.map(x=>`<option ${x===(l.fuType||'Call')?'selected':''}>${x}</option>`).join('')}</select></label><label class="fl"><span>Result</span><select name="o">${OUTCOMES.map(x=>`<option>${x}</option>`).join('')}</select></label><label class="fl wide"><span>Notes</span><textarea name="x" rows="2" placeholder="Wants 3 kW, will decide after talking to family…"></textarea></label><label class="fl wide"><span>Move to stage</span><select name="s">${STAGES.map(([k,n])=>`<option value="${k}" ${l.stage===k?'selected':''}>${n}</option>`).join('')}</select></label></div><h3 style="font-size:15px;margin:18px 0 8px">Next follow-up</h3>`:''}
+ <div class="fg"><label class="fl"><span>Date</span><input type="date" name="d" value="${done?td(2):(l.followUp||td(1))}"></label><label class="fl"><span>Type</span><select name="t">${FU_TYPES.map(x=>`<option ${x===(done?'Call':(l.fuType||'Call'))?'selected':''}>${x}</option>`).join('')}</select></label><label class="fl wide"><span>Next step</span><input name="n" maxlength="200" value="${done?'':esc(l.fuNote||'')}" placeholder="Send quotation, confirm survey time…"></label></div>
+ <div class="quick">${[['Tomorrow',1],['In 3 days',3],['Next week',7],['In 2 weeks',14]].map(([n,d])=>`<button type="button" data-a="fuQuick" data-d="${d}">${n}</button>`).join('')}${done?'<button type="button" data-a="fuNone">No more follow-up</button>':''}</div>
+ <div class="tools" style="margin-top:18px"><button class="p" type="submit">Save</button><button type="button" data-a="closeModal">Cancel</button></div></form>`;
+ m.querySelector(done?'textarea':'input[name=d]').focus()}
+function saveFu(f){const l=leads.get(f.dataset.id);if(!l)return;const v=Object.fromEntries(new FormData(f));const done=!!f.dataset.done;
+ l.activity=l.activity||[];
+ l.followUp=v.d||'';l.fuType=v.d?v.t:'';l.fuNote=v.d?v.n.trim():'';
+ $('#modal').hidden=true;
+ const to=done&&v.s&&v.s!==l.stage?v.s:done&&l.stage==='enquiry'&&!NO_CONTACT.includes(v.o)?'contacted':'';
+ if(to)changeStage(l,to);
+ if(done)l.activity.unshift({t:Date.now()+1,k:v.k,x:[v.o,v.x.trim()].filter(Boolean).join(' — ')});
+ save(l);render();
+ toast(v.d?`${l.name}: next follow-up ${fdate(v.d)}`:`${l.name}: no more follow-ups planned`)}
 function chipS(v,good,warnList){if(!v)return'<span class="chip">Not started</span>';return `<span class="chip ${v===good?'ok':(warnList||[]).includes(v)?'warn':'acc'}">${esc(v)}</span>`}
 function vProj(){const a=[...leads.values()].filter(isCust).sort((x,y)=>ORDER.indexOf(x.stage)-ORDER.indexOf(y.stage));
  if(!a.length)return `<div class="vh"><h2>Projects</h2></div><p class="mut">Booked customers appear here with installation, net metering, subsidy and payment status.</p>`;
@@ -203,13 +238,13 @@ function vSetup(){const samples=[...leads.values()].filter(l=>l.sample).length;
 
 /* ---------- panel ---------- */
 const F={
- overview:[['name','Customer name'],['phone','Phone','tel'],['email','Email','email'],['type','Customer type','sel',TYPES],['district','District','sel',DISTRICTS],['city','City / area'],['pin','PIN code'],['address','Address','area'],['source','Lead source','sel','src'],['owner','Assigned to','sel','team'],['priority','Priority','sel',['Hot','Warm','Cold']],['followUp','Next follow-up','date'],['bill','Monthly electricity bill (₹)','num'],['discom','DISCOM'],['consumerNo','Consumer / CA number'],['load','Sanctioned load (kW)','num'],['notes','Notes','area']],
+ overview:[['name','Customer name'],['phone','Phone','tel'],['email','Email','email'],['type','Customer type','sel',TYPES],['district','District','sel',DISTRICTS],['city','City / area'],['pin','PIN code'],['address','Address','area'],['source','Lead source','sel','src'],['owner','Assigned to','sel','team'],['priority','Priority','sel',['Hot','Warm','Cold']],['bill','Monthly electricity bill (₹)','num'],['discom','DISCOM'],['consumerNo','Consumer / CA number'],['load','Sanctioned load (kW)','num'],['notes','Notes','area']],
  survey:[['survey.date','Survey date','date'],['survey.by','Surveyed by','sel','team'],['survey.roof','Roof type','sel',['RCC flat','Metal sheet','Tiled / sloped','Ground mount','Carport']],['survey.area','Shadow-free roof area (sq ft)','num'],['survey.shadow','Shading','sel',['None','Partial (morning/evening)','Heavy']],['survey.phase','Supply','sel',['Single phase','Three phase']],['survey.floors','Floors to roof','num'],['survey.orient','Roof facing','sel',['South','East-West','North','Flat']],['survey.kw','Recommended size (kW)','num'],['survey.notes','Survey notes (cable route, inverter spot, earthing)','area']],
  quote:[['quote.kw','System size (kW)','num'],['quote.panel','Panels','text','e.g. 545 Wp mono PERC, DCR'],['quote.inverter','Inverter','text','e.g. 5 kW on-grid'],['quote.structure','Structure','sel',['Standard elevated','High-rise elevated','Flush mount','Ground mount']],['quote.rate','Price per kW before GST (₹)','num'],['quote.gst','GST %','num'],['quote.disc','Discount (₹)','num'],['quote.subOverride','Subsidy override (₹)','num','auto'],['quote.finance','Payment','sel',['Full payment','Bank loan','EMI']],['quote.status','Quote status','sel',['Draft','Sent','Revised','Accepted','Rejected']],['quote.sent','Sent on','date'],['quote.valid','Valid till','date']],
  install:[['install.status','Installation status','sel',['Material ordered','Dispatched','In progress','Completed']],['install.team','Installation team','sel','team'],['install.dispatch','Material dispatched','date'],['install.start','Start date','date'],['install.end','Completed on','date'],['install.inverterSerial','Inverter serial no.'],['install.panelSerials','Panel serial numbers','area'],['install.notes','Installation notes','area']],
  net:[['net.portal','PM Surya Ghar registration no.'],['net.appNo','DISCOM net-meter application no.'],['net.applied','Net metering applied','date'],['net.status','Net metering status','sel',['Applied','Feasibility approved','Inspection done','Meter installed']],['net.inspection','Inspection date','date'],['net.meterDate','Net meter installed','date'],['net.subStatus','Subsidy status','sel',['Applied','Under review','Approved','Credited','Rejected']],['net.subApplied','Subsidy applied','date'],['net.subCredited','Subsidy credited on','date'],['net.subAmt','Subsidy amount received (₹)','num'],['net.notes','Notes','area']],
  service:[['service.commissioned','Commissioned on','date'],['service.panelW','Panel warranty (years)','num'],['service.invW','Inverter warranty (years)','num'],['service.amc','AMC plan','sel',['None','1 year','3 years','5 years']],['service.amcStart','AMC start','date'],['service.monitor','Monitoring app login / ID']]};
-const TABS=[['overview','Overview'],['survey','Site survey'],['quote','Quotation'],['pay','Payments'],['install','Installation'],['net','Net metering & subsidy'],['service','After-sales'],['activity','Activity']];
+const TABS=[['activity','Activity'],['survey','Site survey'],['quote','Quotation'],['pay','Payments'],['install','Installation'],['net','Net metering & subsidy'],['service','After-sales']];
 function oList(o){return o==='team'?lst(cfg.team):o==='src'?lst(cfg.sources):o}
 function fld(f,l){const [p,lab,t,o,ph]=[f[0],f[1],f[2],f[3],t2ph(f)];const v=get(l,p);const id='f_'+p.replace('.','_');let inp;
  if(t==='sel'){const ol=oList(o);const all=v&&!ol.includes(v)?[...ol,v]:ol;inp=`<select id="${id}" data-f="${p}"><option value="">—</option>${all.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
@@ -219,17 +254,22 @@ function fld(f,l){const [p,lab,t,o,ph]=[f[0],f[1],f[2],f[3],t2ph(f)];const v=get
 function t2ph(f){if(f[0]==='quote.gst')return cfg.gst+' (default)';if(f[0]==='quote.rate')return cfg.rate+' (default)';if(f[2]==='text'||f[2]==='num')return f[3];return ''}
 function grid(k,l){return `<div class="fg">${F[k].map(f=>fld(f,l)).join('')}</div>`}
 
-function openLead(id,t){openId=id;tab=t||'overview';delArm=null;$('#panel').hidden=false;$('#shade').hidden=false;renderPanel();$('#panel').scrollTop=0}
+function openLead(id,t){openId=id;tab=t||'activity';delArm=null;$('#panel').hidden=false;$('#shade').hidden=false;renderPanel();$('#panel').scrollTop=0}
 function closePanel(){openId=null;$('#panel').hidden=true;$('#shade').hidden=true}
-function renderPanel(){const l=leads.get(openId);if(!l)return;const p=$('#panel');const st=p.scrollTop;
- const d=digits(l.phone);
- p.innerHTML=`<div class="ph"><div class="t"><div><h2 id="pName">${esc(l.name||'New enquiry')}</h2><div class="small mut">${l.phone?`Phone ${esc(l.phone)} · `:''}Enquiry ${l.createdAt?ftime(l.createdAt):''}${l.sample?' · sample lead':''}</div></div><button data-a="close" aria-label="Close">✕</button></div>
- <div class="acts"><select id="pStage" aria-label="Stage">${STAGES.map(([k,n])=>`<option value="${k}" ${l.stage===k?'selected':''}>${n}</option>`).join('')}</select>${d.length===10?`<a class="btn" href="tel:+91${d}">Call</a>`:''}${waLink(l,'WhatsApp')}<button data-a="log" data-id="${esc(l.id)}">Log activity</button>${isAdm?`<button class="d" data-a="del">${delArm===l.id?'Confirm delete':'Delete'}</button>`:''}</div>
- ${l.stage==='lost'?`<label class="fl" style="margin-bottom:10px"><span>Reason lost</span><select data-f="lostReason"><option value="">—</option>${['Price too high','Chose competitor','Roof not suitable','No subsidy eligibility','Not interested now','Could not reach','Loan not approved'].map(x=>`<option ${l.lostReason===x?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
- <div class="tabs scroll">${TABS.map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</div></div><div class="pb">${tabBody(l)}</div>`;
+function sideCards(l){const c=calc(l),s=sugg(l),open=!['done','lost'].includes(l.stage),id=esc(l.id);
+ const nfu=open?`<div class="pcard"><h4>Next follow-up</h4>${l.followUp?`<div class="nfu">${dueTxt(l)}<span class="tchip">${esc(l.fuType||'Call')}</span></div>${l.fuNote?`<p style="margin:8px 0 0">${esc(l.fuNote)}</p>`:''}<div class="tools" style="margin-top:12px"><button class="p sm" data-a="fuDone" data-id="${id}">Mark done</button><button class="sm" data-a="fuPlan" data-id="${id}">Reschedule</button></div>`:`<p class="mut" style="margin:0 0 10px">No follow-up planned.</p><button class="sm" data-a="fuPlan" data-id="${id}">Schedule follow-up</button>`}</div>`:'';
+ const deal=`<div class="pcard"><h4>Deal</h4>${c.kw?`<div class="kv"><span>System</span><b>${c.kw} kW</b></div><div class="kv"><span>Quotation</span><b>${inr(c.total)}</b></div>${c.sub?`<div class="kv"><span>Subsidy (estimated)</span><b>${inr(c.sub)}</b></div>`:''}<div class="kv"><span>Received</span><b>${inr(c.paid)}</b></div><div class="kv"><span>Balance</span><b style="color:${c.bal>0?'var(--warn)':'var(--ok)'}">${inr(c.bal)}</b></div>`:s?`<p style="margin:0">A ${inr(l.bill)} monthly bill suggests about <b>${s} kW</b> (≈ ${lakh(val(l))}).</p>`:'<p class="mut" style="margin:0">Add the monthly bill or a quotation to see the deal value.</p>'}</div>`;
+ return nfu+deal+`<div class="pcard"><h4>About</h4>${grid('overview',l)}</div>`}
+function renderPanel(){const l=leads.get(openId);if(!l)return;const p=$('#panel');const st=p.scrollTop;if(!TABS.some(t=>t[0]===tab))tab='activity';
+ const d=digits(l.phone),cur=ORDER.indexOf(l.stage);
+ const meta=[l.phone&&esc(l.phone),esc(l.city||l.district||''),l.source&&'Source: '+esc(l.source),'Owner: '+esc(l.owner||'Unassigned'),l.createdAt&&'Created '+ftime(l.createdAt)].filter(Boolean).join(' · ');
+ p.innerHTML=`<div class="ph"><div class="t"><div><h2 id="pName">${esc(l.name||'New enquiry')}</h2><div class="small mut">${meta}${l.sample?' · sample lead':''}</div></div><button data-a="close" aria-label="Close">✕</button></div>
+ <div class="stepper scroll" aria-label="Stage">${STAGES.filter(s=>s[0]!=='lost').map(([k,n],i)=>`<button class="st ${l.stage!=='lost'&&i<cur?'past':''} ${l.stage===k?'cur':''}" ${l.stage===k?'aria-current="step"':''} data-a="setStage" data-s="${k}" title="Move to ${n}">${n}</button>`).join('')}<button class="st lostb ${l.stage==='lost'?'cur':''}" data-a="setStage" data-s="lost" title="Mark as lost">Lost</button></div>
+ ${l.stage==='lost'?`<label class="fl" style="margin:8px 0 0;max-width:320px"><span>Reason lost</span><select data-f="lostReason"><option value="">—</option>${['Price too high','Chose competitor','Roof not suitable','No subsidy eligibility','Not interested now','Could not reach','Loan not approved'].map(x=>`<option ${l.lostReason===x?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
+ <div class="acts">${d.length===10?`<a class="btn" href="tel:+91${d}">Call</a>`:''}${waLink(l,'WhatsApp')}<button data-a="log" data-id="${esc(l.id)}">Log activity</button><button data-a="fuPlan" data-id="${esc(l.id)}">${l.followUp?'Reschedule follow-up':'Schedule follow-up'}</button>${isAdm?`<button class="d" data-a="del">${delArm===l.id?'Confirm delete':'Delete'}</button>`:''}</div></div>
+ <div class="pgrid"><aside class="pside">${sideCards(l)}</aside><div class="pmain"><div class="tabs scroll">${TABS.map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</div><div class="pb">${tabBody(l)}</div></div></div>`;
  p.scrollTop=st}
 function tabBody(l){
- if(tab==='overview'){const s=sugg(l);return grid('overview',l)+(s?`<div class="note">At a ${inr(l.bill)} monthly bill and ₹${cfg.tariff}/unit, this home uses about ${Math.round(num(l.bill)/num(cfg.tariff))} units a month. Suggested system: <b>${s} kW</b>.</div>`:'')}
  if(tab==='survey'){const a=num(l.survey?.area);return grid('survey',l)+(a?`<div class="note">${a} sq ft of shadow-free roof fits about <b>${Math.floor(a/100*2)/2} kW</b> (about 100 sq ft per kW).${sugg(l)?` Bill suggests ${sugg(l)} kW.`:''}</div>`:'')}
  if(tab==='quote'){const s=num(l.survey?.kw)||sugg(l);return `${s&&!num(l.quote?.kw)?`<div class="note">Suggested size ${s} kW. <button data-a="useSugg" data-v="${s}">Use ${s} kW</button></div>`:''}${grid('quote',l)}<div class="calc" id="calc">${calcBox(l)}</div><div class="tools"><button class="p" data-a="copyQuote">Copy quotation</button>${waLink(l,'Send on WhatsApp',quoteText(l))}<button data-a="markSent">Mark as sent</button></div>`}
  if(tab==='pay'){const c=calc(l);const P=(l.payments||[]).slice().sort((a,b)=>a.d<b.d?1:-1);return `<div class="calc"><div class="r"><span>Order value (incl. GST)</span><b>${inr(c.total)}</b></div><div class="r"><span>Received</span><b>${inr(c.paid)}</b></div><div class="r t"><span>Balance</span><span>${inr(c.bal)}</span></div></div>
@@ -241,8 +281,10 @@ function tabBody(l){
   return `${grid('service',l)}${s.commissioned?`<div class="note">Panels covered to ${fdate(addYears(s.commissioned,dv(s.panelW,cfg.panelW)))} · inverter to ${fdate(addYears(s.commissioned,dv(s.invW,cfg.invW)))}${e?` · AMC ends ${fdate(e)}`:''}</div>`:''}
   <section class="blk"><h3>Service tickets</h3><div class="fg" style="margin:10px 0"><label class="fl wide"><span>Issue</span><input id="tkX" placeholder="Low generation, inverter error, panel cleaning…"></label></div><button class="p" data-a="addTk">Add ticket</button>
   ${T.map(t=>`<div class="item"><div class="who"><b>${esc(t.x)}</b><span class="small mut">${ftime(t.t)}</span></div><select data-tk="${esc(t.id)}" style="width:auto">${['Open','In progress','Closed'].map(x=>`<option ${t.st===x?'selected':''}>${x}</option>`).join('')}</select></div>`).join('')}</section>`}
- if(tab==='activity'){const A=l.activity||[];return `<div class="fg"><label class="fl"><span>Type</span><select id="acK">${['Call','WhatsApp','Site visit','Meeting','Email','Note'].map(x=>`<option>${x}</option>`).join('')}</select></label><label class="fl"><span>Next follow-up</span><input type="date" id="acF" value="${esc(l.followUp||'')}"></label><label class="fl wide"><span>What happened</span><textarea id="acX" rows="3" placeholder="Spoke to customer, wants quote for 3 kW with loan…"></textarea></label></div><p><button class="p" data-a="addAct">Save activity</button></p>
-  <section class="blk">${A.length?A.map(a=>`<div class="log"><div class="k">${esc(a.k)} · ${ftime(a.t)}</div>${esc(a.x)}</div>`).join(''):'<p class="mut">No activity yet.</p>'}</section>`}
+ if(tab==='activity'){const A=[...(l.activity||[])].sort((x,y)=>(y.t||0)-(x.t||0));let last='';const now=new Date(),yd=new Date();yd.setDate(now.getDate()-1);
+  const day=t=>{const d=new Date(t);return d.toDateString()===now.toDateString()?'Today':d.toDateString()===yd.toDateString()?'Yesterday':d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:d.getFullYear()!==now.getFullYear()?'numeric':undefined})};
+  return `<div class="composer"><textarea id="acX" rows="2" aria-label="What happened" placeholder="What happened? e.g. Spoke to customer, wants 3 kW with loan…"></textarea><div class="row2"><select id="acK" aria-label="Activity type">${['Call','WhatsApp','Site visit','Meeting','Email','Note'].map(x=>`<option>${x}</option>`).join('')}</select><button class="p" data-a="addAct">Save activity</button><span class="small mut">To log a call and plan the next one, use <b>Mark done</b> on the follow-up card.</span></div></div>
+  <section class="tlw">${A.length?A.map(a=>{const dd=day(a.t),h=dd!==last?`<div class="tl-day">${dd}</div>`:'';last=dd;return h+`<div class="tl k-${esc(String(a.k).replace(/[^A-Za-z]/g,''))}"><span class="ic"></span><div class="k"><b>${esc(a.k==='Stage'?'Stage changed':a.k)}</b>${new Date(a.t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}</div><div class="x">${esc(a.x)}</div></div>`}).join(''):'<p class="mut">No activity yet.</p>'}</section>`}
  return ''}
 function calcBox(l){const c=calc(l);if(!c.kw)return '<span class="mut">Enter a system size to see the price, subsidy and payback.</span>';
  return `<div class="r"><span>${c.kw} kW × ${inr(c.rate)}${num(l.quote?.disc)?` − discount ${inr(l.quote.disc)}`:''}</span><span>${inr(c.base)}</span></div><div class="r"><span>GST ${c.gp}%</span><span>${inr(c.gst)}</span></div><div class="r t"><span>Quotation total</span><span>${inr(c.total)}</span></div><div class="r"><span>Subsidy (estimated)</span><span>− ${inr(c.sub)}</span></div><div class="r t"><span>Effective cost to customer</span><span>${inr(c.net)}</span></div><div class="r small mut"><span>Generation ≈ ${Math.round(c.units).toLocaleString('en-IN')} units/year · saves ≈ ${inr(c.save)}/year</span><span>Payback ≈ ${c.payback?c.payback.toFixed(1)+' years':'—'}</span></div>`}
@@ -299,8 +341,13 @@ document.addEventListener('click',e=>{const tb=e.target.closest('[data-tab]');
   (l.activity=l.activity||[]).unshift({t:Date.now(),k:'Payment',x:`Received ${inr(amt)} by ${$('#payM').value}`});if(OPEN.includes(l.stage))changeStage(l,'booked');else{save(l);renderPanel()}toast(`Payment of ${inr(amt)} recorded`)}
  else if(a==='delPay'&&l){const old=l.payments.slice();l.payments=l.payments.filter(p=>p.id!==b.dataset.pid);save(l);renderPanel();toast('Payment removed',()=>{l.payments=old;save(l);renderPanel()})}
  else if(a==='addTk'&&l){const x=$('#tkX').value.trim();if(!x){$('#tkX').focus();return}l.service=l.service||{};(l.service.tickets=l.service.tickets||[]).push({id:uid(),t:Date.now(),x,st:'Open'});(l.activity=l.activity||[]).unshift({t:Date.now(),k:'Service',x:'Ticket: '+x});save(l);renderPanel()}
- else if(a==='addAct'&&l){const x=$('#acX').value.trim(),f=$('#acF').value;if(!x&&f===l.followUp){$('#acX').focus();return}if(x)(l.activity=l.activity||[]).unshift({t:Date.now(),k:$('#acK').value,x});if(f)l.followUp=f;
-  if(x&&l.stage==='enquiry')changeStage(l,'contacted');else{save(l);render()}toast('Activity saved')}
+ else if(a==='addAct'&&l){const x=$('#acX').value.trim();if(!x){$('#acX').focus();return}(l.activity=l.activity||[]).unshift({t:Date.now(),k:$('#acK').value,x});if(l.stage==='enquiry')changeStage(l,'contacted');else{save(l);render()}toast('Activity saved')}
+ else if(a==='fuTab'){fuTab=b.dataset.k;render()}
+ else if(a==='fuDone'&&l){fuDialog(l,true)}
+ else if(a==='fuPlan'&&l){fuDialog(l,false)}
+ else if(a==='fuQuick'){b.closest('form').elements.d.value=td(num(b.dataset.d))}
+ else if(a==='fuNone'){b.closest('form').elements.d.value=''}
+ else if(a==='setStage'&&l){changeStage(l,b.dataset.s)}
  else if(a==='clearSample'){if(delArm!=='sample'){delArm='sample';render();return}delArm=null;[...leads.values()].filter(x=>x.sample).forEach(x=>{leads.delete(x.id);if(db)db.doc('leads/'+x.id).delete().catch(()=>{})});local();render();toast('Sample leads removed')}
 });
 $('#panel').addEventListener('input',e=>{const t=e.target;const l=leads.get(openId);if(!l)return;
@@ -312,7 +359,7 @@ $('#panel').addEventListener('change',e=>{const t=e.target;const l=leads.get(ope
  if(t.id==='pStage'){changeStage(l,t.value);return}
  if(t.dataset.tk){const k=(l.service?.tickets||[]).find(x=>x.id===t.dataset.tk);if(k){k.st=t.value;save(l)}return}
  if(t.dataset.f==='lostReason'){setp(l,'lostReason',t.value);save(l)}});
-$('#modal').addEventListener('submit',e=>{e.preventDefault();const l=createLead(new FormData(e.target));$('#modal').hidden=true;render();openLead(l.id)});
+$('#modal').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='fuF'){saveFu(e.target);return}const l=createLead(new FormData(e.target));$('#modal').hidden=true;render();openLead(l.id)});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
 $('#shade').addEventListener('click',closePanel);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hidden)$('#modal').hidden=true;else if(openId)closePanel()}});
@@ -322,7 +369,7 @@ $('#view').addEventListener('input',e=>{const t=e.target;
  if(t.id==='fq'){filt.q=t.value;$('#q').value=t.value;renderTable()}
  if(t.dataset.c){cfg[t.dataset.c]=t.type==='number'?(t.value===''?'':+t.value):t.value;$('#coName').textContent=cfg.company||'Kaushiki Solar';saveCfg()}});
 $('#view').addEventListener('change',e=>{const t=e.target;const m={fstage:'stage',fdist:'district',fsource:'source',fowner:'owner',fpri:'pri'};
- if(m[t.id]){filt[m[t.id]]=t.value;renderTable()}if(t.id==='fsort'){sortBy=t.value;renderTable()}if(t.id==='lostT'){showLost=t.checked;render()}});
+ if(m[t.id]){filt[m[t.id]]=t.value;renderTable()}if(t.id==='fsort'){sortBy=t.value;renderTable()}if(t.id==='fuOwner'){fuOwner=t.value;render()}if(t.id==='fuDist'){fuDist=t.value;render()}if(t.id==='lostT'){showLost=t.checked;render()}});
 let dragId=null;
 $('#view').addEventListener('dragstart',e=>{const c=e.target.closest('.card');if(!c)return;dragId=c.dataset.id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragId)}catch(_){}});
 $('#view').addEventListener('dragover',e=>{const c=e.target.closest('.col');if(!c||!dragId)return;e.preventDefault();document.querySelectorAll('.col.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')});
