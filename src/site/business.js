@@ -4,9 +4,9 @@
 export const BUSINESS = {
   name: 'Kaushiki Solar',
   // TODO: put your real numbers and email here
-  phone: '+91 00000 00000',
-  whatsapp: '910000000000', // country code + number, no spaces or +
-  email: 'hello@example.com',
+  phone: '+91 6392100667',
+  whatsapp: '916392100667', // country code + number, no spaces or +
+  email: 'singhhimanshurk024@gmail.com',
 }
 
 export const DISTRICTS = {

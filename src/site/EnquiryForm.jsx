@@ -1,5 +1,5 @@
 // EnquiryForm.jsx — the customer's enquiry. It is saved straight into Firebase as a new
-// lead, and appears in the CRM (/crm) under "New enquiry" within a second.
+// lead, appears in the CRM (/crm) under "New enquiry" within a second, and is emailed to the team.
 
 import { addDoc, collection } from 'firebase/firestore'
 import { useState } from 'react'
@@ -12,6 +12,41 @@ const empty = { name: '', phone: '', email: '', district: 'Varanasi', locality: 
 function today() {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// Emails the team about a new enquiry through Web3Forms (free, no server needed).
+// The email goes to the address the Web3Forms access key was created with.
+// The enquiry is already saved in the CRM, so an email failure is only logged.
+const WEB3FORMS_KEY = import.meta.env.VITE_WEB3FORMS_KEY
+
+async function emailTeam(lead, code) {
+  if (!WEB3FORMS_KEY) return
+  try {
+    const res = await fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        access_key: WEB3FORMS_KEY,
+        subject: `New solar enquiry: ${lead.name}, ${lead.city}`,
+        from_name: `${BUSINESS.name} website`,
+        Name: lead.name,
+        Phone: lead.phone,
+        ...(lead.email && { email: lead.email }), // lets you press Reply to answer the customer
+        District: lead.district,
+        Area: lead.city,
+        Address: lead.address || '-',
+        'Property type': lead.type,
+        'Monthly bill': lead.bill ? `₹${lead.bill}` : '-',
+        Notes: lead.notes || '-',
+        Reference: code,
+        'Open the CRM': `${window.location.origin}/crm`,
+      }),
+    })
+    const out = await res.json().catch(() => ({}))
+    if (!res.ok || out.success === false) console.warn('Enquiry email not sent:', out.message || res.status)
+  } catch (err) {
+    console.warn('Enquiry email not sent:', err)
+  }
 }
 
 function EnquiryForm() {
@@ -53,7 +88,9 @@ function EnquiryForm() {
     setSending(true)
     try {
       const ref = await addDoc(collection(db, 'leads'), lead)
-      setDone({ name: lead.name, ref: ref.id.slice(0, 6).toUpperCase() })
+      const code = ref.id.slice(0, 6).toUpperCase()
+      await emailTeam(lead, code)
+      setDone({ name: lead.name, ref: code })
       setForm(empty)
     } catch (err) {
       console.error(err)

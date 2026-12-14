@@ -5,7 +5,9 @@ rules_version = '2';
 //   Website visitors (not logged in): may only CREATE a new enquiry in "leads",
 //     and only with the exact fields the enquiry form sends. They can never read anything.
 //   Team members: logged in AND listed in the "staff" collection (document id = their
-//     Firebase Authentication user UID). They can read and change all CRM data.
+//     Firebase Authentication user UID). Their "role" field decides what they can do:
+//       admin (or no role field)  everything
+//       sales                     read, add and edit leads; cannot delete leads or change Setup
 //
 // Add a team member: Firebase console → Authentication → Add user, copy the user UID,
 // then Firestore → staff → Add document with that UID as the document ID.
@@ -16,6 +18,12 @@ service cloud.firestore {
     function isStaff() {
       return request.auth != null
         && exists(/databases/$(database)/documents/staff/$(request.auth.uid));
+    }
+
+    // Admin = on the staff list with role "admin" or no role at all
+    function isAdmin() {
+      let me = get(/databases/$(database)/documents/staff/$(request.auth.uid)).data;
+      return isStaff() && (!('role' in me) || me.role == '' || me.role.trim().lower() == 'admin');
     }
 
     function optString(d, key, max) {
@@ -51,12 +59,14 @@ service cloud.firestore {
 
     match /leads/{leadId} {
       allow create: if isStaff() || validEnquiry(request.resource.data);
-      allow read, update, delete: if isStaff();
+      allow read, update: if isStaff();
+      allow delete: if isAdmin();
     }
 
     // CRM settings (company name, team, prices, subsidy rates)
     match /config/{docId} {
-      allow read, write: if isStaff();
+      allow read: if isStaff();
+      allow write: if isAdmin();
     }
 
     // Team list. Managed in the Firebase console, never from the website.

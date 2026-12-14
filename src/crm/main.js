@@ -5,6 +5,13 @@
 import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { collection, deleteDoc, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore'
 import { auth, firebaseReady, db as fs } from '../firebase.js'
+import { BarController, BarElement, CategoryScale, Chart, LinearScale, Tooltip } from 'chart.js'
+
+Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip)
+Chart.defaults.font.family = 'Inter, system-ui, sans-serif'
+Chart.defaults.font.size = 12
+Chart.defaults.color = '#5b5f6e'
+const SERIES = ['#257de0', '#f47230'] // 1: enquiries / main value, 2: became customers
 
 // Gives the CRM code the same small database API the artifact used, backed by Firestore.
 const fsdb = {
@@ -28,6 +35,7 @@ const DISTRICTS=['Varanasi','Ghazipur'];
 const TYPES=['Residential','Housing society','Commercial','Industrial','Institution'];
 let cfg={...DEF};
 const leads=new Map(),timers={},busy={},again={},dirty=new Set();
+let isAdm=true,dashData=null,charts=[];
 let db=null,mode='loading',view='dashboard',openId=null,tab='overview',showLost=false,sortBy='new',delArm=null;
 const filt={stage:'',district:'',source:'',owner:'',pri:'',q:''};
 const $=s=>document.querySelector(s);
@@ -68,10 +76,10 @@ async function write(id){if(busy[id]){again[id]=1;return}const l=leads.get(id);i
  try{if(db)await db.doc('leads/'+id).set(JSON.parse(JSON.stringify(l)));else local();status(db?'All changes saved · shared with your team':'Saved in this browser only')}
  catch(e){status('Could not save — you may only have view access',1)}
  busy[id]=0;if(again[id]){again[id]=0;write(id)}else dirty.delete(id)}
-async function removeLead(id){const l=leads.get(id);leads.delete(id);closePanel();render();
+async function removeLead(id){if(!isAdm)return;const l=leads.get(id);leads.delete(id);closePanel();render();
  try{if(db)await db.doc('leads/'+id).delete();else local()}catch(e){status('Could not delete',1)}
  toast(`Deleted ${l.name||'lead'}`,()=>{save(l,1);render()})}
-function saveCfg(){clearTimeout(timers.__cfg);timers.__cfg=setTimeout(async()=>{try{if(db)await db.doc('config/main').set({...cfg});else local();status('Setup saved')}catch(e){status('Could not save setup',1)}},600)}
+function saveCfg(){if(!isAdm)return;clearTimeout(timers.__cfg);timers.__cfg=setTimeout(async()=>{try{if(db)await db.doc('config/main').set({...cfg});else local();status('Setup saved')}catch(e){status('Could not save setup',1)}},600)}
 
 let unsubs=[],firstSnap=true;
 function startData(){if(unsubs.length)return;db=fsdb;mode='loading';firstSnap=true;status('Connecting…');
@@ -87,20 +95,38 @@ function startData(){if(unsubs.length)return;db=fsdb;mode='loading';firstSnap=tr
  unsubs.push(db.doc('config/main').onSnapshot(s=>{if(s.exists)cfg={...DEF,...JSON.parse(JSON.stringify(s.data()))};render(true)},()=>{}));
 }
 function stopData(){unsubs.forEach(u=>u());unsubs=[];Object.values(timers).forEach(clearTimeout);leads.clear();dirty.clear();
- cfg={...DEF};mode='loading';db=null;closePanel();$('#modal').hidden=true;
+ killCharts();dashData=null;isAdm=true;cfg={...DEF};mode='loading';db=null;closePanel();$('#modal').hidden=true;
  $('#view').innerHTML='';$('#panel').innerHTML='';$('#modal').innerHTML='';$('#q').value='';filt.q=''}
+
+/* ---------- charts ---------- */
+function killCharts(){charts.forEach(c=>c.destroy());charts=[]}
+function barChart(id,rows,names,{horizontal=false,money=false}={}){const el=document.getElementById(id);if(!el)return;
+ const fmt=v=>money?lakh(v):Math.round(v).toLocaleString('en-IN');const val=horizontal?'x':'y',cat=horizontal?'y':'x';
+ // bars about 22px thick; bars of one group sit 2px apart
+ const box=el.parentNode,len=horizontal?box.clientHeight-40:box.clientWidth-60,catPct=Math.min(.8,names.length*24/Math.max(1,len/rows.length));
+ charts.push(new Chart(el,{type:'bar',
+  data:{labels:rows.map(r=>r[0]),datasets:names.map((n,i)=>({label:n,data:rows.map(r=>r[i+1]),backgroundColor:SERIES[i],hoverBackgroundColor:SERIES[i],borderRadius:4,borderSkipped:'start',categoryPercentage:catPct,barPercentage:.9}))},
+  options:{indexAxis:cat,responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
+   plugins:{legend:{display:false},tooltip:{backgroundColor:'#14110f',padding:10,cornerRadius:8,boxPadding:4,titleFont:{weight:'600'},callbacks:{label:c=>` ${c.dataset.label}: ${fmt(c.parsed[val])}`}}},
+   scales:{[val]:{beginAtZero:true,grid:{color:'#eceef3'},border:{display:false},ticks:{precision:0,maxTicksLimit:6,callback:v=>fmt(v)}},
+           [cat]:{grid:{display:false},border:{color:'#d9dce4'},ticks:{autoSkip:false}}}}}))}
+function drawCharts(){killCharts();if(view!=='dashboard'||!dashData||!$('#chStage'))return;const d=dashData;
+ barChart('chStage',d.stage,['Leads'],{horizontal:true});
+ barChart('chMonth',d.month,['Enquiries','Became customers']);
+ barChart('chSrc',d.src.length?d.src:[['No leads yet',0,0]],['Enquiries','Became customers'],{horizontal:true});
+ barChart('chDist',d.dist,['Enquiries','Became customers']);
+ if(d.team.length)barChart('chTeam',d.team,['Value won'],{horizontal:true,money:true})}
 
 /* ---------- render ---------- */
 function render(remote){
  $('#coName').textContent=cfg.company||'Kaushiki Solar';
- document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
+ document.querySelectorAll('#nav a').forEach(a=>{a.classList.toggle('on',a.getAttribute('href')==='#'+view);if(a.getAttribute('href')==='#setup')a.hidden=!isAdm});
  const v=$('#view');
  if(remote&&v.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea')){if(view==='leads')renderTable()}
  else if(view==='leads'&&remote&&$('#tbl'))renderTable();
- else{v.innerHTML=({dashboard:vDash,pipeline:vPipe,leads:vLeads,followups:vFollow,projects:vProj,aftersales:vAfter,setup:vSetup})[view]();if(view==='leads')renderTable()}
+ else{if(view==='setup'&&!isAdm)view='dashboard';v.innerHTML=({dashboard:vDash,pipeline:vPipe,leads:vLeads,followups:vFollow,projects:vProj,aftersales:vAfter,setup:vSetup})[view]();if(view==='leads')renderTable();drawCharts()}
  if(openId){if(!leads.has(openId))closePanel();else if(!(remote&&$('#panel').contains(document.activeElement)))renderPanel()}}
 
-function bars(rows){const m=Math.max(1,...rows.map(r=>r[1]));return rows.map(r=>`<div class="row"><span>${esc(r[0])}</span><div class="track"><div class="fill ${r[4]||''}" style="width:${(r[1]/m*100).toFixed(1)}%"></div>${r[3]!==undefined?`<div class="fill b" style="width:${(r[3]/m*100).toFixed(1)}%"></div>`:''}</div><b>${esc(r[2])}</b></div>`).join('')}
 function emptyState(){return `<section class="empty"><h2>No enquiries yet</h2><p class="mut">Enquiries sent from the website form appear here on their own. You can also add one by hand, or import a CSV of leads you already have.</p><div class="tools"><button class="p" data-a="new">+ New enquiry</button><button data-a="import">Import CSV</button></div></section>`}
 function dueList(arr){if(!arr.length)return `<p class="mut">Nothing due. Nice work.</p>`;
  return arr.map(l=>{const od=l.followUp<td();const last=(l.activity||[]).find(a=>a.k!=='Stage');return `<div class="item"><div class="who"><b>${esc(l.name)}</b><span class="small mut">${esc(SL[l.stage])} · ${esc(l.city||'')} · ${esc(l.phone||'')}</span>${last?`<div class="small mut">Last: ${esc(last.x).slice(0,90)}</div>`:''}</div><span class="chip ${od?'bad':'acc'}">${od?'Overdue · ':''}${fdate(l.followUp)}</span><div class="tools">${waLink(l,'WhatsApp')}<button data-a="snooze" data-id="${esc(l.id)}" data-d="1">+1 day</button><button data-a="snooze" data-id="${esc(l.id)}" data-d="3">+3 days</button><button class="p" data-a="log" data-id="${esc(l.id)}">Log</button></div></div>`}).join('')}
@@ -116,13 +142,17 @@ function vDash(){const all=[...leads.values()];if(!all.length)return emptyState(
  const team=[...new Set([...lst(cfg.team),...all.map(l=>l.owner).filter(Boolean)])].map(o=>{const a=all.filter(l=>l.owner===o),c=a.filter(isCust);return[o,sum(c,l=>calc(l).total),`${c.length} won · ${lakh(sum(c,l=>calc(l).total))}`]}).filter(r=>all.some(l=>l.owner===r[0]));
  const months=[];for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);months.push([d.getFullYear(),d.getMonth()])}
  const mrows=months.map(([y,m])=>{const a=all.filter(l=>{const d=new Date(l.createdAt||0);return d.getFullYear()===y&&d.getMonth()===m});const c=a.filter(isCust).length;return[new Date(y,m,1).toLocaleDateString('en-IN',{month:'short',year:'2-digit'}),a.length,`${a.length} · ${c} won`,c]});
+ const dists=DISTRICTS.map(d=>{const a=all.filter(l=>l.district===d||(!l.district&&String(l.city||'').includes(d)));return[d,a.length,a.filter(isCust).length]});
+ dashData={stage:STAGES.map(([k,n])=>[n,all.filter(l=>l.stage===k).length]),month:mrows.map(r=>[r[0],r[1],r[3]]),src:srcs.map(r=>[r[0],r[1],r[3]]),dist:dists,team:team.map(r=>[r[0],r[1]])};
  return `<div class="band"><div class="in"><h2>${cust.length} customers from ${all.length} enquiries</h2><p>${conv}% of all enquiries converted · ${win}% win rate on closed deals · ${open.length} still open</p>
  <div class="big"><div><b>${lakh(booked)}</b><span>Booked value</span></div><div><b>${kw.toFixed(1)} kW</b><span>Capacity sold</span></div><div><b>${lakh(sum(open,val))}</b><span>Open pipeline (${open.length})</span></div><div><b>${due.length}</b><span>Follow-ups due now</span></div></div></div></div>
  <div class="kpis"><div><b>${lakh(paid)}</b><span>Collected</span></div><div><b>${lakh(booked-paid)}</b><span>Balance to collect</span></div><div><b>${lakh(subP)}</b><span>Subsidy not yet credited</span></div><div><b>${all.filter(l=>l.stage==='installing').length}</b><span>Installations running</span></div><div><b>${all.filter(l=>['netmeter','subsidy'].includes(l.stage)).length}</b><span>Waiting on DISCOM / subsidy</span></div><div><b>${lost.length}</b><span>Lost</span></div></div>
- <div class="grid2"><section class="blk"><h3>Where every enquiry stands</h3>${bars(STAGES.map(([k,n])=>{const c=all.filter(l=>l.stage===k).length;return[n,c,c,undefined,k==='lost'?'':'']}))}</section>
- <section class="blk"><h3>Follow-ups due</h3>${dueList(due.slice(0,6))}${due.length>6?`<p><a href="#followups">See all ${due.length}</a></p>`:''}</section>
- <section class="blk"><h3>Which sources convert</h3><p class="small mut" style="margin-top:-6px">Blue = enquiries, green = became customers</p>${bars(srcs)}</section>
- <section class="blk"><h3>Team</h3>${team.length?bars(team):'<p class="mut">Assign leads to see team numbers.</p>'}<h3 style="margin-top:26px">Enquiries per month</h3>${bars(mrows)}</section></div>`}
+ <div class="grid2"><section class="blk cardx"><h3>Pipeline by stage</h3><p class="sub">Leads in each stage today</p><div class="chartbox tall"><canvas id="chStage" role="img" aria-label="Leads in each stage"></canvas></div></section>
+ <section class="blk"><h3 style="margin-bottom:10px">Follow-ups due</h3>${dueList(due.slice(0,6))}${due.length>6?`<p><a href="#followups">See all ${due.length}</a></p>`:''}</section>
+ <section class="blk cardx"><h3>Enquiries per month</h3><p class="sub">Last 6 months, by date of enquiry</p><div class="lg"><span><i style="background:${SERIES[0]}"></i>Enquiries</span><span><i style="background:${SERIES[1]}"></i>Became customers</span></div><div class="chartbox"><canvas id="chMonth" role="img" aria-label="Enquiries and customers per month"></canvas></div></section>
+ <section class="blk cardx"><h3>Leads by source</h3><p class="sub">Which sources turn into customers</p><div class="lg"><span><i style="background:${SERIES[0]}"></i>Enquiries</span><span><i style="background:${SERIES[1]}"></i>Became customers</span></div><div class="chartbox"><canvas id="chSrc" role="img" aria-label="Enquiries and customers by source"></canvas></div></section>
+ <section class="blk cardx"><h3>By district</h3><p class="sub">Varanasi and Ghazipur</p><div class="lg"><span><i style="background:${SERIES[0]}"></i>Enquiries</span><span><i style="background:${SERIES[1]}"></i>Became customers</span></div><div class="chartbox"><canvas id="chDist" role="img" aria-label="Enquiries and customers by district"></canvas></div></section>
+ <section class="blk cardx"><h3>Team: value won</h3><p class="sub">Booked value including GST, per person</p>${team.length?'<div class="chartbox"><canvas id="chTeam" role="img" aria-label="Booked value per team member"></canvas></div>':'<p class="mut">Assign leads to team members (Assigned to) to see this chart.</p>'}</section></div>`}
 
 function vPipe(){const all=[...leads.values()].filter(l=>!filt.q||match(l));
  const st=STAGES.filter(s=>showLost||s[0]!=='lost');
@@ -194,7 +224,7 @@ function closePanel(){openId=null;$('#panel').hidden=true;$('#shade').hidden=tru
 function renderPanel(){const l=leads.get(openId);if(!l)return;const p=$('#panel');const st=p.scrollTop;
  const d=digits(l.phone);
  p.innerHTML=`<div class="ph"><div class="t"><div><h2 id="pName">${esc(l.name||'New enquiry')}</h2><div class="small mut">${l.phone?`Phone ${esc(l.phone)} · `:''}Enquiry ${l.createdAt?ftime(l.createdAt):''}${l.sample?' · sample lead':''}</div></div><button data-a="close" aria-label="Close">✕</button></div>
- <div class="acts"><select id="pStage" aria-label="Stage">${STAGES.map(([k,n])=>`<option value="${k}" ${l.stage===k?'selected':''}>${n}</option>`).join('')}</select>${d.length===10?`<a class="btn" href="tel:+91${d}">Call</a>`:''}${waLink(l,'WhatsApp')}<button data-a="log" data-id="${esc(l.id)}">Log activity</button><button class="d" data-a="del">${delArm===l.id?'Confirm delete':'Delete'}</button></div>
+ <div class="acts"><select id="pStage" aria-label="Stage">${STAGES.map(([k,n])=>`<option value="${k}" ${l.stage===k?'selected':''}>${n}</option>`).join('')}</select>${d.length===10?`<a class="btn" href="tel:+91${d}">Call</a>`:''}${waLink(l,'WhatsApp')}<button data-a="log" data-id="${esc(l.id)}">Log activity</button>${isAdm?`<button class="d" data-a="del">${delArm===l.id?'Confirm delete':'Delete'}</button>`:''}</div>
  ${l.stage==='lost'?`<label class="fl" style="margin-bottom:10px"><span>Reason lost</span><select data-f="lostReason"><option value="">—</option>${['Price too high','Chose competitor','Roof not suitable','No subsidy eligibility','Not interested now','Could not reach','Loan not approved'].map(x=>`<option ${l.lostReason===x?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
  <div class="tabs scroll">${TABS.map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</div></div><div class="pb">${tabBody(l)}</div>`;
  p.scrollTop=st}
@@ -224,7 +254,7 @@ function changeStage(l,s){if(!s||l.stage===s)return;const from=l.stage;l.stage=s
  if(CUST.includes(s)&&!l.bookedAt)l.bookedAt=Date.now();if(s==='done'){l.service=l.service||{};if(!l.service.commissioned)l.service.commissioned=td()}
  if(s==='quoted'&&l.quote&&!l.quote.status)l.quote.status='Sent';save(l);render()}
 function newLeadForm(){const m=$('#modal');m.hidden=false;
- m.innerHTML=`<form class="box" id="nlf"><h2 style="font-size:30px;margin-bottom:14px">New enquiry</h2><div class="fg">
+ m.innerHTML=`<form class="box" id="nlf"><h2 style="font-size:22px;margin-bottom:14px">New enquiry</h2><div class="fg">
  <label class="fl wide"><span>Customer name *</span><input name="name" required autocomplete="off"></label><label class="fl"><span>Phone</span><input name="phone" type="tel"></label><label class="fl"><span>District</span><select name="district">${DISTRICTS.map(x=>`<option>${x}</option>`).join('')}</select></label><label class="fl"><span>City / area</span><input name="city"></label>
  <label class="fl"><span>Customer type</span><select name="type">${TYPES.map(x=>`<option>${x}</option>`).join('')}</select></label><label class="fl"><span>Lead source</span><select name="source">${lst(cfg.sources).map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>
  <label class="fl"><span>Monthly bill (₹)</span><input name="bill" type="number" inputmode="decimal"></label><label class="fl"><span>Assign to</span><select name="owner"><option value="">—</option>${lst(cfg.team).map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>
@@ -236,7 +266,7 @@ function createLead(fd){const l={id:uid(),stage:'enquiry',priority:'Warm',create
  l.activity.unshift({t:Date.now(),k:'Created',x:`Enquiry received${l.source?' via '+l.source:''}`});save(l,1);return l}
 function toast(t,undo){const e=$('#toast');e.innerHTML=`<span>${esc(t)}</span>${undo?'<button id="undoB">Undo</button>':''}`;e.style.display='flex';clearTimeout(toast.t);
  if(undo)$('#undoB').onclick=()=>{undo();e.style.display='none'};toast.t=setTimeout(()=>e.style.display='none',6000)}
-async function copy(text,ok){try{await navigator.clipboard.writeText(text);toast(ok)}catch(e){const m=$('#modal');m.hidden=false;m.innerHTML=`<div class="box"><h2 style="font-size:26px">Copy this text</h2><textarea rows="14" id="cpT">${esc(text)}</textarea><p><button data-a="closeModal">Done</button></p></div>`;$('#cpT').select()}}
+async function copy(text,ok){try{await navigator.clipboard.writeText(text);toast(ok)}catch(e){const m=$('#modal');m.hidden=false;m.innerHTML=`<div class="box"><h2 style="font-size:22px">Copy this text</h2><textarea rows="14" id="cpT">${esc(text)}</textarea><p><button data-a="closeModal">Done</button></p></div>`;$('#cpT').select()}}
 const COLS=['name','phone','email','city','district','address','pin','type','source','owner','priority','stage','bill','followUp','kW','value','paid','notes'];
 function csv(){const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  return [COLS.join(','),...[...leads.values()].map(l=>{const c=calc(l);return COLS.map(k=>q(k==='kW'?kwOf(l):k==='value'?Math.round(val(l)):k==='paid'?c.paid:k==='stage'?SL[l.stage]:l[k])).join(',')})].join('\n')}
@@ -277,7 +307,7 @@ $('#panel').addEventListener('input',e=>{const t=e.target;const l=leads.get(open
  if(t.dataset.f){const v=t.type==='number'?(t.value===''?'':+t.value):t.value;setp(l,t.dataset.f,v);save(l);
   if(t.dataset.f==='name')$('#pName').textContent=t.value||'New enquiry';
   if(/^(quote\.|type$)/.test(t.dataset.f)&&$('#calc'))$('#calc').innerHTML=calcBox(l);
-  if(view!=='leads')clearTimeout(renderPanel.t),renderPanel.t=setTimeout(()=>{if(!$('#view').contains(document.activeElement))$('#view').innerHTML=({dashboard:vDash,pipeline:vPipe,followups:vFollow,projects:vProj,aftersales:vAfter,setup:vSetup})[view]()},800);else renderTable()}});
+  if(view!=='leads')clearTimeout(renderPanel.t),renderPanel.t=setTimeout(()=>{if(!$('#view').contains(document.activeElement)){$('#view').innerHTML=({dashboard:vDash,pipeline:vPipe,followups:vFollow,projects:vProj,aftersales:vAfter,setup:vSetup})[view]();drawCharts()}},800);else renderTable()}});
 $('#panel').addEventListener('change',e=>{const t=e.target;const l=leads.get(openId);if(!l)return;
  if(t.id==='pStage'){changeStage(l,t.value);return}
  if(t.dataset.tk){const k=(l.service?.tickets||[]).find(x=>x.id===t.dataset.tk);if(k){k.st=t.value;save(l)}return}
@@ -320,10 +350,11 @@ else{
  onAuthStateChanged(auth,async u=>{
   if(!u){stopData();gateMode('in');return}
   gateMode('wait','Checking your access…');
-  let ok=false;try{ok=(await getDoc(doc(fs,'staff',u.uid))).exists()}catch(e){console.error(e)}
+  let ok=false,me=null;try{const sd=await getDoc(doc(fs,'staff',u.uid));ok=sd.exists();me=sd.data()}catch(e){console.error(e)}
   if(auth.currentUser!==u)return;
   if(!ok){stopData();$('#gWho').textContent=u.email;$('#gUid').textContent=u.uid;gateMode('denied');return}
-  gate.hidden=true;app.hidden=false;$('#outBtn').title='Signed in as '+u.email;startData()});
+  const r=String(me?.role??'').trim().toLowerCase();isAdm=r===''||r==='admin';
+  gate.hidden=true;app.hidden=false;$('#outBtn').title='Signed in as '+u.email+(isAdm?' (admin)':' (sales)');$('#roleTag').textContent=isAdm?'Admin':'Sales';startData()});
 }
 $('#gForm').addEventListener('submit',async e=>{e.preventDefault();if($('#gIn').hidden)return;
  const em=$('#gEmail').value.trim(),pw=$('#gPass').value;if(!em||!pw)return;
